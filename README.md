@@ -95,7 +95,7 @@ Sincronize o Gradle e rode de novo. O Perfil e o Copiloto passam a mostrar **Gro
 
 ### Ligar o Firebase (opcional)
 
-Siga [FIREBASE.md](FIREBASE.md). Sem `app/google-services.json` o app compila e funciona no modo demonstração.
+Siga [FIREBASE.md](FIREBASE.md) para configurar e [GUIA_TESTES.md](GUIA_TESTES.md) para instalar, criar contas, administrar pelo console e testar. Sem `app/google-services.json` o app compila e funciona no modo demonstração.
 
 ## Arquitetura
 

@@ -19,12 +19,20 @@ A recuperação de senha ("Esqueci minha senha") usa o template padrão de e-mai
 ## 3. Criar o Realtime Database
 
 1. **Realtime Database → Criar banco de dados**, região próxima, modo bloqueado.
-2. Aba **Regras**: cole todo o conteúdo de [firebase-database-rules.json](firebase-database-rules.json) e clique em **Publicar**.
+2. Publique as regras de [firebase-database-rules.json](firebase-database-rules.json) de um dos dois jeitos:
+   - **Console:** aba **Regras**, cole o arquivo inteiro e clique em **Publicar**.
+   - **Terminal** (o `firebase.json` e o `.firebaserc` já apontam para o projeto):
+     ```bash
+     npx -y firebase-tools@14 login
+     npx -y firebase-tools@14 deploy --only database
+     ```
+
+Para testar as regras sem mexer no banco real: `npx -y firebase-tools@14 emulators:start --only database`.
 
 O que as regras garantem:
 - só usuários logados leem o campus;
 - só o autor cria, edita, resolve ou exclui a própria publicação;
-- qualquer pessoa entra/sai de um item **apenas em seu próprio nome** e respeitando a lotação;
+- qualquer pessoa entra/sai de um item **apenas em seu próprio nome** (a lotação é conferida pelo app; as regras do Realtime Database não conseguem contar participantes);
 - conversas só são lidas pelos dois participantes, e ninguém envia mensagem em nome de outro;
 - favoritos e notificações são privados;
 - **carona só é publicada por motorista com `driverStatus = APPROVED`** (e com 1 a 8 vagas);
@@ -36,11 +44,14 @@ O que as regras garantem:
 - denúncias só podem ser criadas, nunca lidas pelo app;
 - quem foi bloqueado pelo autor não consegue entrar no post dele.
 
+> Guia passo a passo para testar com contas reais e administrar pelo console: [GUIA_TESTES.md](GUIA_TESTES.md).
+
 ## 4. Aprovar motoristas
 
 1. O estudante envia o cadastro em **Você → Central de segurança → Quero oferecer caronas**.
 2. No console, abra **Realtime Database → `driverApplications/{uid}`** e confira os dados da CNH e do carro.
 3. Aprovando, mude **`profiles/{uid}/driverStatus`** para `APPROVED` (ou `REJECTED`).
+4. Para contas de teste sem e-mail `.edu.br`, marque **`profiles/{uid}/studentVerified`** como `true` no console.
 
 O console ignora as regras, por isso só a equipe consegue aprovar. Em produção isso vira um painel de moderação ou uma Cloud Function ligada a um serviço de verificação de CNH.
 

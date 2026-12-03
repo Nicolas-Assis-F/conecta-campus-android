@@ -9,3 +9,7 @@ captures/
 app/build/
 app/google-services.json
 
+
+# Firebase CLI
+database-debug.log
+firebase-debug.log
