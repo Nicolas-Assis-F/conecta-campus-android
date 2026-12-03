@@ -14,6 +14,12 @@
 <img src="docs/screens/perfil.png" width="200"/>
 <img src="docs/screens/ranking.png" width="200"/>
 </p>
+<p>
+<img src="docs/screens/seguranca-central.png" width="200"/>
+<img src="docs/screens/seguranca-cadastro-motorista.png" width="200"/>
+<img src="docs/screens/seguranca-carona-motorista.png" width="200"/>
+<img src="docs/screens/seguranca-denuncia.png" width="200"/>
+</p>
 
 ## O problema
 
@@ -38,6 +44,23 @@ Um app nativo Android que organiza **tudo que circula no campus** em módulos co
 | 🏆 **Karma, níveis e ranking** | Calouro → Veterano → Mentor → Lenda do campus, 9 conquistas, pódio dos heróis do campus |
 | 🧠 **Modo foco** | Pomodoro (15/25/50/90 min) que rende karma ao concluir |
 | 🔔 **Notificações** | Alguém entrou no seu squad, mensagem nova, pedido urgente perto de você |
+| 🛡️ **Central de segurança** | 3 níveis de verificação, cadastro de motorista com CNH e veículo, avaliação, denúncia, bloqueio e botão de emergência |
+
+### Segurança: quem dirige e quem embarca é verificado
+
+| Nível | Exige | Libera |
+|---|---|---|
+| 1 · Conta básica | Conta com e-mail | Ver o campus, pedir ajuda, mercado, eventos, achados |
+| 2 · Estudante verificado | E-mail institucional (.edu.br) confirmado + data de nascimento | Entrar em squads e reservar caronas (18+) |
+| 3 · Motorista verificado | 18+, CNH válida (dígitos verificadores), categoria B ou superior, dentro da validade, 1+ ano de habilitação, carro e placa | Oferecer caronas |
+
+- **Carona só com motorista verificado**: o botão leva ao cadastro, o compositor (inclusive o da IA) recusa, e as regras do Firebase rejeitam a gravação.
+- **Passageiro de carona precisa ser estudante verificado e maior de 18.**
+- **Carro e placa na tela** (placa no padrão Mercosul) para conferir antes de entrar, com nota média do motorista.
+- **Compartilhar viagem** (motorista, carro, placa, trajeto e horário) e atalho para **190 / 192**.
+- **Avaliação de 1 a 5 estrelas**: só quem estava a bordo, depois da saída, uma vez por carona.
+- **Denúncia** com motivo (direção perigosa, placa diferente, assédio…) e **bloqueio**: a pessoa some do feed e das conversas e não entra nos seus posts.
+- **Dados sensíveis privados**: número da CNH e data de nascimento ficam fora do perfil público; a data de nascimento não pode ser alterada pelo app.
 
 ### Diferenciais de produto
 - **"Agora no campus"**: carrossel ao vivo com o que é urgente ou começa nas próximas horas.
@@ -80,7 +103,8 @@ Siga [FIREBASE.md](FIREBASE.md). Sem `app/google-services.json` o app compila e 
 app/src/main/java/br/com/conectacampus/
 ├── model/
 │   ├── Models.kt          # CampusItem (modelo único p/ os 7 tipos), Profile, Level, Chat, Notice
-│   └── Rules.kt           # validação, karma, conquistas, busca com relevância
+│   ├── Rules.kt           # validação, karma, conquistas, busca com relevância
+│   └── Safety.kt          # níveis de confiança, CNH, placa, idade, regras de carona
 ├── ai/
 │   ├── CampusAi.kt        # contrato do copiloto: compose / ask / replies
 │   ├── LocalAi.kt         # IA offline em português (fallback e modo demo)
@@ -112,13 +136,20 @@ users/{uid}/favorites/{itemId}     salvos (privado)
 userThreads/{uid}/{threadId}       caixa de conversas de cada pessoa
 messages/{threadId}/{msgId}        mensagens (threadId contém os uids dos dois membros)
 notices/{uid}/{noticeId}           notificações
+users/{uid}/birthDate              data de nascimento (privada, gravada uma vez)
+users/{uid}/blocked/{otherUid}     bloqueios (privado)
+driverApplications/{uid}           CNH e carro para análise (privado; aprovação só pelo admin)
+ratings/{driverUid}/{itemId_uid}   avaliações de carona
+reports/{id}                       denúncias (só escrita; leitura pelo admin)
 ```
 
-As regras em [firebase-database-rules.json](firebase-database-rules.json) garantem que só o autor edita o post, que cada pessoa só entra/sai em seu próprio nome (respeitando a lotação), que só os dois membros leem uma conversa e que mensagens não podem ser forjadas.
+As regras em [firebase-database-rules.json](firebase-database-rules.json) garantem que só motorista aprovado publica carona, que só estudante verificado e maior de 18 reserva vaga, que ninguém se autoaprova como motorista, que só o autor edita o post, que cada pessoa só entra/sai em seu próprio nome (respeitando a lotação), que só os dois membros leem uma conversa e que mensagens não podem ser forjadas.
 
 ## Roadmap para o mercado
 - Login com e-mail institucional e selo de verificação por universidade (multi-campus).
 - Push notifications (FCM) e lembrete de saída de carona.
-- Karma calculado no servidor (Cloud Functions) para impedir fraude; denúncia e moderação.
+- Karma calculado no servidor (Cloud Functions) para impedir fraude; painel de moderação para denúncias.
+- Verificação de CNH automática (consulta oficial / OCR da foto + selfie) e reconhecimento facial do motorista antes de cada viagem.
+- Caronas "só para mulheres" e localização ao vivo durante o trajeto.
 - Mapa do campus com pins ao vivo; avaliação após carona/troca.
 - Monetização: destaque de eventos para atléticas/CAs, parcerias com cantinas e livrarias.

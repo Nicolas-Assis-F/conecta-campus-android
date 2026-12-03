@@ -71,12 +71,17 @@ import br.com.conectacampus.model.CampusItem
 import br.com.conectacampus.model.ChatThread
 import br.com.conectacampus.model.ItemKind
 import br.com.conectacampus.model.Profile
+import br.com.conectacampus.ui.components.LocalProfiles
 import br.com.conectacampus.ui.components.aiGlow
+import br.com.conectacampus.model.Safety
+import androidx.compose.runtime.CompositionLocalProvider
 import br.com.conectacampus.ui.components.pressable
 import br.com.conectacampus.ui.screens.AuthScreen
 import br.com.conectacampus.ui.screens.ChatListScreen
 import br.com.conectacampus.ui.screens.ChatScreen
 import br.com.conectacampus.ui.screens.ComposerScreen
+import br.com.conectacampus.ui.screens.DriverScreen
+import br.com.conectacampus.ui.screens.SafetyScreen
 import br.com.conectacampus.ui.screens.CopilotScreen
 import br.com.conectacampus.ui.screens.ExploreScreen
 import br.com.conectacampus.ui.screens.FocusScreen
@@ -144,6 +149,8 @@ private fun MainShell(vm: AppViewModel, repo: CampusRepository) {
     val copilot by vm.copilot.collectAsStateWithLifecycle()
     val copilotBusy by vm.copilotBusy.collectAsStateWithLifecycle()
     val focus by vm.focus.collectAsStateWithLifecycle()
+    val blocked by vm.blocked.collectAsStateWithLifecycle()
+    val ratedRides by vm.ratedRides.collectAsStateWithLifecycle()
 
     val myProfile = profiles[me.uid] ?: Profile(me.uid, me.name)
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
@@ -155,10 +162,16 @@ private fun MainShell(vm: AppViewModel, repo: CampusRepository) {
 
     fun openItem(item: CampusItem) = nav.navigate("item/${item.id}")
     fun openThread(t: ChatThread) { knownThreads[t.id] = t; nav.navigate("chat/${t.id}") }
-    fun compose(req: ComposeRequest) { composeRequest = req; showCreate = false; nav.navigate("compose") }
+    fun compose(req: ComposeRequest) {
+        showCreate = false
+        // Carona só para motorista verificado: quem não é vai direto para o cadastro.
+        if (req.kind == ItemKind.RIDE && req.editId == null && !myProfile.isDriver) { nav.navigate("driver"); return }
+        composeRequest = req; nav.navigate("compose")
+    }
     fun goTab(r: String) = nav.navigate(r) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true }
     fun explore(kind: ItemKind?) { exploreKind = kind; exploreKey++; goTab("explore") }
 
+    CompositionLocalProvider(LocalProfiles provides profiles) {
     Box(Modifier.fillMaxSize()) {
         NavHost(
             nav, startDestination = "home", Modifier.fillMaxSize(),
@@ -193,6 +206,7 @@ private fun MainShell(vm: AppViewModel, repo: CampusRepository) {
                 ProfileScreen(
                     me, myProfile, items, threads.size, theme, vm.ai.displayName, vm.ai.isRemote, vm.firebaseConfigured,
                     vm::setTheme, vm::updateProfile, ::openItem, { nav.navigate("ranking") }, vm::logout,
+                    onSafety = { nav.navigate("safety") },
                 )
             }
             composable("item/{id}") { entry ->
@@ -208,6 +222,13 @@ private fun MainShell(vm: AppViewModel, repo: CampusRepository) {
                     onEdit = { item?.let { compose(ComposeRequest(kind = it.kind, editId = it.id)) } },
                     onDone = { done -> item?.let { vm.setDone(it, done) } },
                     onDelete = { item?.let { vm.delete(it); nav.popBackStack() } },
+                    joinBlock = item?.let { Safety.joinBlock(it, myProfile, profiles[it.authorId], it.authorId in blocked) },
+                    canRate = item?.let { Safety.canRate(it, me.uid, it.id in ratedRides) } == true,
+                    onRate = { stars -> item?.let { vm.rate(it, stars) } },
+                    onReport = { reason, details, block ->
+                        item?.let { vm.report(it.authorId, it.authorName, it.id, reason, details, block); if (block) nav.popBackStack() }
+                    },
+                    onVerify = { nav.navigate("safety") },
                 )
             }
             composable("compose") {
@@ -218,6 +239,8 @@ private fun MainShell(vm: AppViewModel, repo: CampusRepository) {
                     aiName = vm.ai.displayName, onBack = { nav.popBackStack() },
                     onCompose = vm::composeWithAi,
                     onPublish = { d -> vm.publish(d, req.editId?.let { id -> items.find { it.id == id } }) },
+                    canDrive = myProfile.isDriver,
+                    onVerifyDriver = { nav.navigate("driver") },
                 )
             }
             composable("chat/{id}") { entry ->
@@ -243,6 +266,19 @@ private fun MainShell(vm: AppViewModel, repo: CampusRepository) {
             composable("focus") {
                 FocusScreen(focus, items.filter { it.kind == ItemKind.SQUAD && it.isOpen }, vm::startFocus, vm::stopFocus, ::openItem) { nav.popBackStack() }
             }
+            composable("safety") {
+                SafetyScreen(
+                    me, myProfile, blocked, profiles, onBack = { nav.popBackStack() },
+                    onBirthDate = vm::setBirthDate, onVerifyStudent = vm::verifyStudent,
+                    onDriver = { nav.navigate("driver") }, onUnblock = { vm.setBlocked(it, false) },
+                )
+            }
+            composable("driver") {
+                DriverScreen(
+                    me, myProfile, onBack = { nav.popBackStack() }, onBirthDate = vm::setBirthDate, onSubmit = vm::submitDriver,
+                    onOfferRide = { nav.popBackStack(); compose(ComposeRequest(kind = ItemKind.RIDE)) },
+                )
+            }
             composable("ranking") { RankingScreen(profiles, me.uid) { nav.popBackStack() } }
             composable("notices") {
                 NoticesScreen(notices, { n -> if (n.itemId.isNotBlank()) nav.navigate("item/${n.itemId}") }, vm::markNoticesRead) { nav.popBackStack() }
@@ -266,6 +302,7 @@ private fun MainShell(vm: AppViewModel, repo: CampusRepository) {
         ) {
             BottomBar(route, threads.sumOf { it.unread }, onTab = ::goTab, onCreate = { showCreate = true })
         }
+    }
     }
 
     if (showCreate) {

@@ -1,0 +1,503 @@
+<title>Conecta Campus 2.0</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one narrow reading column (phone-first). Screen galleries break out as sideways scrollers. Colors are the app's own: midnight + lime (dark) and violet (light). */
+:root {
+  --bg: #0A0B10;
+  --surface: #14161F;
+  --line: #262938;
+  --fg: #ECEEF5;
+  --muted: #9095AA;
+  --accent: #C8F031;
+  --on-accent: #0A0B10;
+  --code-bg: #10121A;
+  --ok: #C8F031; --info: #4CB4FF; --warn: #FFC94D; --danger: #FF7A59;
+  --k-request: #FF7A59; --k-offer: #3DD9A4; --k-ride: #4CB4FF; --k-squad: #B48CFF;
+  --k-market: #FFC94D; --k-event: #FF6FB5; --k-lost: #7FE3F0;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #F6F5FB; --surface: #FFFFFF; --line: #E2E0EE; --fg: #15131F; --muted: #625F75;
+    --accent: #5B3DF5; --on-accent: #FFFFFF; --code-bg: #EFEDF8;
+    --ok: #2F8A16; --info: #1E7BC4; --warn: #A87700; --danger: #D9502E;
+    --k-request: #D9502E; --k-offer: #138A63; --k-ride: #1E7BC4; --k-squad: #7548D8;
+    --k-market: #A87700; --k-event: #C93A82; --k-lost: #13849A;
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #F6F5FB; --surface: #FFFFFF; --line: #E2E0EE; --fg: #15131F; --muted: #625F75;
+  --accent: #5B3DF5; --on-accent: #FFFFFF; --code-bg: #EFEDF8;
+  --ok: #2F8A16; --info: #1E7BC4; --warn: #A87700; --danger: #D9502E;
+  --k-request: #D9502E; --k-offer: #138A63; --k-ride: #1E7BC4; --k-squad: #7548D8;
+  --k-market: #A87700; --k-event: #C93A82; --k-lost: #13849A;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 400 16px/1.6 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+.wrap { max-width: 720px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h2 { font-size: 1.6rem; }
+h3 { font-size: 1.05rem; }
+p { margin: 0; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+
+nav.toc {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--bg); border-bottom: 1px solid var(--line);
+  margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  padding: 10px max(16px, env(safe-area-inset-left, 0px));
+  overflow-x: auto; white-space: nowrap; scrollbar-width: none;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+nav.toc .wrap { display: flex; gap: 6px; }
+nav.toc a {
+  font: 600 0.8rem var(--body); color: var(--muted); text-decoration: none;
+  padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px;
+}
+nav.toc a:hover { color: var(--fg); border-color: var(--muted); }
+nav.toc a.hot { color: var(--accent); border-color: var(--accent); }
+
+header.hero { padding-block: 40px 20px; display: grid; gap: 16px; }
+.eyebrow { font: 500 0.75rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.hero h1 { font-size: clamp(2.3rem, 9vw, 3.6rem); letter-spacing: -0.02em; }
+.hero h1 span { color: var(--accent); }
+.hero .lede { font-size: 1.1rem; color: var(--muted); max-width: 60ch; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; }
+.facts span { font: 500 0.78rem var(--mono); padding: 5px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
+
+.note { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; font-size: 0.93rem; display: grid; gap: 6px; }
+.note b { font-family: var(--display); }
+
+section { padding-block: 36px 8px; display: grid; gap: 18px; scroll-margin-top: 64px; }
+.sub { color: var(--muted); }
+
+/* Concept */
+.pillars { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.pillar { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 6px; align-content: start; }
+.pillar .n { font: 500 0.72rem var(--mono); color: var(--accent); letter-spacing: .06em; text-transform: uppercase; }
+.pillar p { font-size: 0.92rem; color: var(--muted); }
+
+/* Gallery */
+.gallery-shell { display: grid; gap: 12px; min-width: 0; margin-top: 12px; }
+.gallery {
+  display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory;
+  padding-bottom: 8px; min-width: 0; scrollbar-width: thin;
+}
+.shot { scroll-snap-align: start; flex: 0 0 auto; width: min(240px, 68vw); display: grid; gap: 8px; margin: 0; align-content: start; }
+.shot img {
+  width: 100%; aspect-ratio: 540 / 1200; object-fit: cover; display: block;
+  border-radius: 22px; border: 1px solid var(--line); background: var(--surface);
+}
+.shot figcaption { font-size: 0.85rem; color: var(--muted); }
+.shot figcaption b { display: block; color: var(--fg); font-family: var(--display); font-size: 0.95rem; }
+.gallery-ctl { display: flex; gap: 8px; align-items: center; }
+.gallery-ctl button {
+  font: 600 0.85rem var(--body); color: var(--fg); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; cursor: pointer;
+}
+.gallery-ctl button:hover { border-color: var(--accent); }
+.gallery-ctl .hint { font: 500 0.8rem var(--mono); color: var(--muted); margin-left: auto; }
+
+/* Safety ladder */
+.ladder { display: grid; gap: 10px; }
+.rung { display: grid; grid-template-columns: 44px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.rung .lv { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font: 700 1.1rem var(--display); border: 2px solid var(--c); color: var(--c); }
+.rung div { display: grid; gap: 4px; min-width: 0; }
+.rung dl { margin: 4px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 0.9rem; }
+.rung dt { font: 500 0.72rem var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding-top: 3px; }
+.rung dd { margin: 0; }
+
+.checks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.checks li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; font-size: 0.95rem; }
+.checks li::before { content: "✓"; color: var(--ok); font-weight: 800; }
+.checks li span { color: var(--muted); display: block; font-size: 0.88rem; }
+
+.layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.layer { border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 6px; align-content: start; background: var(--surface); }
+.layer .tag { font: 500 0.7rem var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--c); }
+.layer p { font-size: 0.9rem; color: var(--muted); }
+
+.honest { border-left: 3px solid var(--warn); padding: 4px 0 4px 14px; display: grid; gap: 4px; font-size: 0.93rem; }
+.honest b { color: var(--warn); font-family: var(--display); }
+
+/* Modules */
+.modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.mod { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 6px; align-content: start; }
+.mod h3 { display: flex; align-items: center; gap: 8px; }
+.mod h3 i { width: 10px; height: 10px; border-radius: 50%; background: var(--k, var(--accent)); flex: none; }
+.mod p { font-size: 0.9rem; color: var(--muted); }
+
+.list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.list li { display: grid; gap: 2px; padding-left: 16px; border-left: 2px solid var(--line); }
+.list li b { font-family: var(--display); }
+.list li span { color: var(--muted); font-size: 0.93rem; }
+
+/* Tech */
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+.tbl { overflow-x: auto; }
+td, th { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 0.72rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+td:first-child { font-weight: 700; white-space: nowrap; }
+code, pre { font-family: var(--mono); font-size: 0.82rem; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 5px; }
+pre { background: var(--code-bg); border: 1px solid var(--line); border-radius: 12px; padding: 14px; overflow-x: auto; margin: 0; line-height: 1.5; }
+pre code { background: none; padding: 0; }
+.flow { display: grid; gap: 8px; }
+.flow div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 0.92rem; }
+.flow div b { font-family: var(--display); }
+.flow .arrow { background: none; border: 0; padding: 0; text-align: center; color: var(--muted); font-family: var(--mono); }
+
+/* Script */
+.script { display: grid; gap: 10px; }
+.step { display: grid; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; border-top: 3px solid var(--c, var(--accent)); }
+.step header { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.step header .who { font: 500 0.75rem var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--c, var(--accent)); }
+.step header .t { font: 500 0.75rem var(--mono); color: var(--muted); margin-left: auto; }
+.step ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 0.93rem; }
+.say { font-style: italic; color: var(--muted); font-size: 0.93rem; border-left: 2px solid var(--line); padding-left: 12px; }
+
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+details + details { margin-top: 8px; }
+summary { cursor: pointer; font-weight: 700; font-family: var(--display); }
+details p { margin-top: 8px; color: var(--muted); font-size: 0.93rem; }
+
+.gloss { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 0.93rem; margin: 0; }
+.gloss dt { font-family: var(--display); font-weight: 700; }
+.gloss dd { margin: 0; color: var(--muted); }
+
+footer { margin-top: 40px; color: var(--muted); font-size: 0.82rem; }
+@media (max-width: 480px) { .gloss { grid-template-columns: 1fr; gap: 2px; } .gloss dd { margin-bottom: 8px; } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<nav class="toc" aria-label="Seções">
+  <div class="wrap">
+    <a href="#conceito">Conceito</a>
+    <a href="#telas">Telas</a>
+    <a href="#seguranca" class="hot">Segurança</a>
+    <a href="#funcoes">Funções</a>
+    <a href="#tecnica">Técnica</a>
+    <a href="#roteiro">Roteiro</a>
+    <a href="#perguntas">Perguntas</a>
+  </div>
+</nav>
+
+<div class="wrap">
+  <header class="hero">
+    <div class="eyebrow">Android · Kotlin · Jetpack Compose · Firebase</div>
+    <h1>Conecta Campus <span>2.0</span></h1>
+    <p class="lede">O super-app da vida universitária: caronas, squads de estudo, mercado, eventos, achados e perdidos e pedidos de ajuda num lugar só, com IA, reputação e verificação de quem dirige e de quem embarca.</p>
+    <div class="facts">
+      <span>7 módulos</span><span>3 níveis de segurança</span><span>IA Grok + IA local</span><span>funciona offline (demo)</span><span>21 testes</span>
+    </div>
+    <div class="note">
+      <b>Como usar este painel</b>
+      <p>Leia o Conceito e a Segurança para entender a ideia. Na hora de apresentar, siga o Roteiro: ele está dividido entre 3 pessoas, com o que fazer no app e o que falar.</p>
+    </div>
+  </header>
+
+  <section id="conceito">
+    <h2>O conceito em 30 segundos</h2>
+    <p>A vida no campus está espalhada em dezenas de grupos de WhatsApp: "alguém de carona pro centro?", "vendo calculadora", "perdi minha chave". As mensagens se perdem, ninguém sabe quem é confiável e quem ajuda não ganha nada.</p>
+    <div class="pillars">
+      <div class="pillar"><span class="n">Pilar 1</span><h3>Tudo num lugar</h3><p>Sete tipos de publicação com regras próprias: vagas, horário, preço, rota. Busca única e conversa direta.</p></div>
+      <div class="pillar"><span class="n">Pilar 2</span><h3>IA que trabalha por você</h3><p>Escreve o post a partir de uma frase solta e responde perguntas com publicações reais do campus.</p></div>
+      <div class="pillar"><span class="n">Pilar 3</span><h3>Confiança</h3><p>Karma e níveis recompensam quem ajuda. Verificação de estudante e de motorista protege quem pega carona.</p></div>
+    </div>
+  </section>
+
+  <section id="telas">
+    <h2>Telas do app</h2>
+    <p class="sub">Capturas do app rodando no emulador, em modo demonstração.</p>
+  </section>
+</div>
+
+<div class="wrap gallery-shell" data-gallery>
+  <div class="gallery" tabindex="0" aria-label="Galeria de telas do app">
+    <figure class="shot"><img src="screens/onboarding.png" alt="Tela de onboarding" loading="lazy"><figcaption><b>Onboarding</b>Apresenta o app e entra no campus demo com um toque.</figcaption></figure>
+    <figure class="shot"><img src="screens/home.png" alt="Home no tema escuro" loading="lazy"><figcaption><b>Home</b>Anel de nível e karma, grade de módulos e "Agora no campus".</figcaption></figure>
+    <figure class="shot"><img src="screens/compositor-ia.png" alt="Compositor com IA" loading="lazy"><figcaption><b>Compositor com IA</b>Uma frase solta vira publicação completa.</figcaption></figure>
+    <figure class="shot"><img src="screens/copiloto.png" alt="Copiloto de IA" loading="lazy"><figcaption><b>Copiloto</b>Pergunta em português e responde com cards reais.</figcaption></figure>
+    <figure class="shot"><img src="screens/chat.png" alt="Chat com respostas rápidas" loading="lazy"><figcaption><b>Chat</b>Abre sozinho ao reservar; a IA sugere respostas.</figcaption></figure>
+    <figure class="shot"><img src="screens/perfil.png" alt="Perfil com Central de segurança" loading="lazy"><figcaption><b>Perfil</b>Nível, karma e o atalho para a Central de segurança.</figcaption></figure>
+    <figure class="shot"><img src="screens/ranking.png" alt="Ranking" loading="lazy"><figcaption><b>Ranking</b>Pódio dos heróis do campus por karma.</figcaption></figure>
+    <figure class="shot"><img src="screens/foco.png" alt="Modo foco" loading="lazy"><figcaption><b>Modo foco</b>Pomodoro que rende karma ao concluir.</figcaption></figure>
+    <figure class="shot"><img src="screens/home-claro.png" alt="Home no tema claro" loading="lazy"><figcaption><b>Tema claro</b>Mesma Home com a paleta violeta.</figcaption></figure>
+  </div>
+  <div class="gallery-ctl">
+    <button type="button" data-prev aria-label="Tela anterior">← Anterior</button>
+    <button type="button" data-next aria-label="Próxima tela">Próxima →</button>
+    <span class="hint" data-count>1 / 9</span>
+  </div>
+</div>
+
+<div class="wrap">
+  <section id="seguranca">
+    <div class="eyebrow">Novo na 2.0</div>
+    <h2>Segurança: quem dirige e quem embarca é verificado</h2>
+    <p>Carona é o ponto mais sensível do app: alguém entra no carro de um desconhecido. Por isso o app tem 3 níveis de confiança. Cada nível exige mais verificação e libera mais coisas.</p>
+
+    <div class="ladder">
+      <div class="rung" style="--c: var(--muted)">
+        <span class="lv">1</span>
+        <div><h3>Conta básica</h3>
+          <dl><dt>Exige</dt><dd>Conta criada com e-mail</dd><dt>Libera</dt><dd>Ver o campus, pedir ajuda, mercado, eventos, achados</dd></dl>
+        </div>
+      </div>
+      <div class="rung" style="--c: var(--info)">
+        <span class="lv">2</span>
+        <div><h3>🎓 Estudante verificado</h3>
+          <dl><dt>Exige</dt><dd>E-mail institucional (.edu.br) confirmado + data de nascimento</dd><dt>Libera</dt><dd>Entrar em squads e reservar caronas (só 18+)</dd></dl>
+        </div>
+      </div>
+      <div class="rung" style="--c: var(--ok)">
+        <span class="lv">3</span>
+        <div><h3>🛡️ Motorista verificado</h3>
+          <dl><dt>Exige</dt><dd>18 anos ou mais, CNH válida para carro, 1 ano de habilitação, carro e placa cadastrados, aprovação da equipe</dd><dt>Libera</dt><dd>Oferecer caronas</dd></dl>
+        </div>
+      </div>
+    </div>
+
+    <h3>O que o app confere na CNH</h3>
+    <ul class="checks">
+      <li><div>Número com 11 dígitos e dígitos verificadores corretos<span>Mesmo cálculo oficial do Denatran. "12345678901" é recusado na hora.</span></div></li>
+      <li><div>Categoria B ou superior<span>Categoria A é só moto e é bloqueada.</span></div></li>
+      <li><div>CNH dentro da validade</div></li>
+      <li><div>Pelo menos 1 ano de habilitação<span>Quem está na permissão para dirigir (1º ano) não pode oferecer carona.</span></div></li>
+      <li><div>Idade de 18+ e coerente com o ano da habilitação</div></li>
+      <li><div>Placa no padrão antigo (ABC-1234) ou Mercosul (ABC1D23)</div></li>
+    </ul>
+
+    <h3>Durante a carona</h3>
+    <ul class="list">
+      <li><b>Carro e placa na tela</b><span>O passageiro vê modelo, cor e a placa desenhada no padrão Mercosul para conferir antes de entrar.</span></li>
+      <li><b>Nota do motorista</b><span>Média de estrelas e número de avaliações no card e no detalhe.</span></li>
+      <li><b>Compartilhar viagem</b><span>Envia motorista, carro, placa, trajeto e horário para alguém de confiança.</span></li>
+      <li><b>Emergência</b><span>Atalhos para 190 (Polícia) e 192 (SAMU).</span></li>
+      <li><b>Avaliação depois da carona</b><span>Só quem estava a bordo, depois da saída, uma vez por carona.</span></li>
+      <li><b>Denunciar e bloquear</b><span>Motivos como direção perigosa, placa diferente, assédio. Quem é bloqueado some do feed e das conversas e não consegue entrar nos seus posts.</span></li>
+    </ul>
+
+    <h3>Três camadas de proteção</h3>
+    <div class="layers">
+      <div class="layer" style="--c: var(--info)"><span class="tag">Na tela</span><h3>Interface</h3><p>Quem não é motorista e toca em "Carona" vai direto para o cadastro.</p></div>
+      <div class="layer" style="--c: var(--warn)"><span class="tag">Na lógica</span><h3>App</h3><p>O compositor recusa a carona, até a que a IA escreveu.</p></div>
+      <div class="layer" style="--c: var(--ok)"><span class="tag">No servidor</span><h3>Firebase</h3><p>As regras do banco repetem as verificações. Mesmo um app modificado não consegue burlar.</p></div>
+    </div>
+
+    <div class="honest">
+      <b>O que falar se perguntarem se a CNH é verdadeira</b>
+      <p>O app valida formato, categoria, validade e tempo de habilitação. A confirmação de que o documento existe é feita por uma pessoa da equipe, que aprova no console do Firebase. Ninguém consegue se aprovar sozinho. Em produção, a ideia é integrar com a consulta oficial de CNH e pedir foto do documento e selfie. Na demonstração a aprovação é automática, em uns 4 segundos.</p>
+    </div>
+  </section>
+</div>
+
+<div class="wrap gallery-shell" data-gallery>
+  <div class="gallery" tabindex="0" aria-label="Galeria de telas de segurança">
+    <figure class="shot"><img src="screens/seguranca-central.png" alt="Central de segurança" loading="lazy"><figcaption><b>Central de segurança</b>Os 3 níveis e o que falta para subir.</figcaption></figure>
+    <figure class="shot"><img src="screens/seguranca-cnh-invalida.png" alt="Categoria A bloqueada" loading="lazy"><figcaption><b>Validação ao vivo</b>Categoria A é recusada: carona exige B ou superior.</figcaption></figure>
+    <figure class="shot"><img src="screens/seguranca-cadastro-motorista.png" alt="Cadastro de motorista preenchido" loading="lazy"><figcaption><b>Cadastro de motorista</b>CNH válida, carro e placa no padrão Mercosul.</figcaption></figure>
+    <figure class="shot"><img src="screens/seguranca-motorista-aprovado.png" alt="Motorista aprovado" loading="lazy"><figcaption><b>Aprovado</b>Libera oferecer caronas.</figcaption></figure>
+    <figure class="shot"><img src="screens/seguranca-cards.png" alt="Cards de carona com selo" loading="lazy"><figcaption><b>Selo no card</b>"Verificado ★ 4.8" em toda carona.</figcaption></figure>
+    <figure class="shot"><img src="screens/seguranca-carona-motorista.png" alt="Detalhe da carona com motorista e placa" loading="lazy"><figcaption><b>Detalhe da carona</b>Motorista, nota, carro e placa para conferir.</figcaption></figure>
+    <figure class="shot"><img src="screens/seguranca-carona-dicas.png" alt="Dicas de segurança" loading="lazy"><figcaption><b>Dicas de segurança</b>O que fazer antes e durante a carona.</figcaption></figure>
+    <figure class="shot"><img src="screens/seguranca-denuncia.png" alt="Denúncia" loading="lazy"><figcaption><b>Denunciar e bloquear</b>Motivo, detalhes e bloqueio na hora.</figcaption></figure>
+    <figure class="shot"><img src="screens/seguranca-avaliacao.png" alt="Avaliação do motorista" loading="lazy"><figcaption><b>Avaliação</b>Só quem estava a bordo avalia, uma vez.</figcaption></figure>
+    <figure class="shot"><img src="screens/seguranca-bloqueio-carona.png" alt="Compositor recusando carona" loading="lazy"><figcaption><b>Bloqueio no compositor</b>Nem a IA publica carona por quem não é motorista.</figcaption></figure>
+  </div>
+  <div class="gallery-ctl">
+    <button type="button" data-prev aria-label="Tela anterior">← Anterior</button>
+    <button type="button" data-next aria-label="Próxima tela">Próxima →</button>
+    <span class="hint" data-count>1 / 10</span>
+  </div>
+</div>
+
+<div class="wrap">
+  <section id="funcoes">
+    <h2>Funcionalidades</h2>
+    <h3>Os 7 módulos</h3>
+    <div class="modules">
+      <div class="mod" style="--k: var(--k-request)"><h3><i></i>Pedidos de ajuda</h3><p>Urgência normal, hoje ou urgente. Urgentes aparecem ao vivo.</p></div>
+      <div class="mod" style="--k: var(--k-offer)"><h3><i></i>Ofertas</h3><p>Monitorias, doações e empréstimos.</p></div>
+      <div class="mod" style="--k: var(--k-ride)"><h3><i></i>Caronas</h3><p>Rota, saída com contagem regressiva, vagas, preço. Só motorista verificado oferece.</p></div>
+      <div class="mod" style="--k: var(--k-squad)"><h3><i></i>Squads de estudo</h3><p>Grupos com lotação, horário e local. Só estudante verificado entra.</p></div>
+      <div class="mod" style="--k: var(--k-market)"><h3><i></i>Mercado</h3><p>Venda ou doação de livros, calculadoras, jalecos.</p></div>
+      <div class="mod" style="--k: var(--k-event)"><h3><i></i>Eventos</h3><p>Confirmação de presença, lotação e contagem regressiva.</p></div>
+      <div class="mod" style="--k: var(--k-lost)"><h3><i></i>Achados e perdidos</h3><p>Quem achou e quem perdeu se encontram.</p></div>
+    </div>
+
+    <h3>Por cima dos módulos</h3>
+    <ul class="list">
+      <li><b>Copiloto de IA</b><span>"Tem carona pro campus hoje?" → responde com cards reais. Se nada servir, vira uma publicação.</span></li>
+      <li><b>Compositor com IA</b><span>Uma frase solta vira publicação completa para revisar e publicar.</span></li>
+      <li><b>Chat 1:1</b><span>Abre ao reservar ou entrar num item, com respostas rápidas sugeridas pela IA.</span></li>
+      <li><b>Karma, níveis e ranking</b><span>Publicar +5, ajudar +10, resolver +20, 25 min de foco +15. Calouro → Veterano → Mentor → Lenda. 9 conquistas.</span></li>
+      <li><b>Modo foco</b><span>Pomodoro de 15 a 90 min que rende karma.</span></li>
+      <li><b>Busca tolerante</b><span>Ignora acentos e maiúsculas; título vale mais que tags, que valem mais que a descrição.</span></li>
+      <li><b>Modo demonstração vivo</b><span>Offline, com dados prontos, chat que responde sozinho e um pedido urgente que chega 40 s depois.</span></li>
+    </ul>
+  </section>
+
+  <section id="tecnica">
+    <h2>Parte técnica</h2>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Camada</th><th>Tecnologia</th></tr></thead>
+        <tbody>
+          <tr><td>Linguagem</td><td>Kotlin 2.2, Android nativo (Android 7.0+)</td></tr>
+          <tr><td>Interface</td><td>Jetpack Compose + Material 3, Navigation Compose</td></tr>
+          <tr><td>Estado</td><td>ViewModel com <code>StateFlow</code>; regra de negócio fora das telas</td></tr>
+          <tr><td>Backend</td><td>Firebase Authentication + Realtime Database com regras de segurança</td></tr>
+          <tr><td>IA</td><td>Grok da xAI com reserva automática para uma IA local em português</td></tr>
+          <tr><td>Segurança</td><td><code>Safety.kt</code>: níveis, CNH, placa, idade, quem pode publicar, entrar e avaliar</td></tr>
+          <tr><td>Testes</td><td>21 testes unitários (9 só de segurança)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Como as peças se conectam</h3>
+    <div class="flow">
+      <div><b>Telas (Compose)</b>: Home, Explorar, Detalhe, Compositor, Copiloto, Chat, Perfil, Central de segurança, Cadastro de motorista…</div>
+      <div class="arrow">↓ observam o estado · chamam ações</div>
+      <div><b>AppViewModel</b>: confere as regras de <code>Safety</code> antes de publicar, entrar ou avaliar</div>
+      <div class="arrow">↓ fala com duas interfaces</div>
+      <div><b>CampusRepository</b> → Firebase <i>ou</i> campus simulado<br><b>CampusAi</b> → Grok <i>ou</i> IA local</div>
+      <div class="arrow">↓ no Firebase</div>
+      <div><b>Regras do banco</b>: repetem as verificações no servidor</div>
+    </div>
+
+    <h3>Decisões que valem citar</h3>
+    <ul class="list">
+      <li><b>Um modelo para tudo</b><span><code>CampusItem</code> + <code>ItemKind</code> cobrem os 7 tipos: uma coleção, uma busca, uma regra, um contexto para a IA.</span></li>
+      <li><b>Segurança em camadas</b><span>Interface, ViewModel e regras do servidor. A tela ajuda, mas quem garante é o servidor.</span></li>
+      <li><b>Dados sensíveis separados</b><span>Número da CNH em <code>driverApplications</code> e nascimento em <code>users</code>, áreas privadas. O perfil público mostra só categoria, carro e placa.</span></li>
+      <li><b>Ninguém se autoaprova</b><span>O app só grava "em análise". "Aprovado" só pelo console do Firebase.</span></li>
+      <li><b>IA plugável que nunca fica sem resposta</b><span>Sem chave ou sem internet, a IA local em português assume.</span></li>
+    </ul>
+
+    <h3>Dados no Firebase</h3>
+<pre><code>items/{id}                    publicações (7 tipos)
+profiles/{uid}                perfil público, karma, nível de confiança, carro
+users/{uid}/birthDate         nascimento (privado, gravado 1 vez)
+users/{uid}/blocked           bloqueios (privado)
+driverApplications/{uid}      CNH para análise (privado)
+ratings/{motorista}/{...}     avaliações de carona
+reports/{id}                  denúncias (o app só cria)
+messages, userThreads         conversas
+notices/{uid}                 notificações</code></pre>
+  </section>
+
+  <section id="roteiro">
+    <h2>Roteiro para 3 pessoas</h2>
+    <p class="sub">Cerca de 6 minutos. Use o modo demonstração: entre em "Explorar o campus demo".</p>
+    <div class="script">
+      <div class="step" style="--c: var(--k-request)">
+        <header><span class="who">Pessoa 1</span><h3>Problema e produto</h3><span class="t">1 min</span></header>
+        <p class="say">"A vida no campus acontece em 30 grupos de WhatsApp. Carona, material, item perdido, evento: tudo se perde, ninguém sabe quem é confiável e quem ajuda não ganha nada. O Conecta Campus junta tudo num app só, com IA, reputação e verificação de segurança."</p>
+        <ol>
+          <li>Onboarding → <b>Explorar o campus demo</b>.</li>
+          <li>Home: anel de nível e karma, grade de módulos, carrossel "Agora no campus".</li>
+        </ol>
+      </div>
+      <div class="step" style="--c: var(--k-ride)">
+        <header><span class="who">Pessoa 2</span><h3>Demo das funções</h3><span class="t">2 min</span></header>
+        <ol>
+          <li><b>Copiloto</b>: "Tem carona pro campus hoje?" → cards reais.</li>
+          <li><b>+ → Escrever com IA</b>: <code>saindo do terminal norte pro campus amanhã 7h, tenho 3 vagas, 5 reais cada</code> → Organizar com IA. Mostre o aviso amarelo e tente publicar: o app recusa, porque o Alex ainda não é motorista.</li>
+          <li><b>Carona do João</b>: selo verificado, ★ 4.9, Chevrolet Onix prata, placa RIO2A18, dicas de segurança → <b>Reservar vaga</b> → o chat abre e o João responde sozinho.</li>
+          <li>Depois de uns 40 s chega um pedido urgente e o sino acende.</li>
+        </ol>
+      </div>
+      <div class="step" style="--c: var(--ok)">
+        <header><span class="who">Pessoa 3</span><h3>Segurança e técnica</h3><span class="t">2,5 min</span></header>
+        <ol>
+          <li><b>Você → Central de segurança</b>: os 3 níveis. O Alex é nível 2.</li>
+          <li><b>Quero oferecer caronas</b>: CNH <code>12345678901</code> → recusada. Corrija para <code>12345678900</code> → válida. Categoria <b>A</b> → recusada; troque para <b>B</b>. Validade, carro, placa <code>BRA2E19</code>, declaração → <b>Enviar</b> → aprovado em ~4 s.</li>
+          <li><b>+ → Carona</b>: agora o formulário abre.</li>
+          <li><b>Sino → "Como foi a carona com Maria?"</b> → 5 estrelas → a nota passa de 30 para 31 avaliações.</li>
+          <li>Na carona do João, toque na <b>bandeira</b>: denúncia e bloqueio. As publicações dele somem.</li>
+        </ol>
+        <p class="say">"Isso não é só tela: as regras do Firebase repetem cada verificação no servidor. Só motorista aprovado grava carona, só maior de 18 verificado reserva, ninguém se autoaprova. Tecnicamente é Android nativo em Kotlin e Jetpack Compose, com 21 testes automatizados."</p>
+      </div>
+      <div class="step" style="--c: var(--k-event)">
+        <header><span class="who">Qualquer pessoa</span><h3>Fechamento</h3><span class="t">30 s</span></header>
+        <p class="say">"Próximos passos: verificação de CNH automática com a consulta oficial e selfie, localização ao vivo durante a carona, caronas só para mulheres e multi-campus. A receita vem de destaque de eventos para atléticas e parcerias com o comércio do entorno."</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="perguntas">
+    <h2>Perguntas prováveis</h2>
+    <div>
+      <details><summary>Como vocês sabem que a CNH é verdadeira?</summary><p>O app valida os dígitos verificadores, a categoria, a validade e o tempo de habilitação. A confirmação de que o documento existe é de uma pessoa da equipe, que aprova no console. Em produção: consulta oficial (Serpro) e foto + selfie.</p></details>
+      <details><summary>E se a pessoa mentir a idade?</summary><p>A data de nascimento só pode ser gravada uma vez. Para motorista, ela é conferida com a CNH. Para passageiro, vale o e-mail institucional verificado.</p></details>
+      <details><summary>Menor de idade pode usar?</summary><p>Pode usar squads, mercado, eventos e pedidos. Carona não, nem como motorista nem como passageiro.</p></details>
+      <details><summary>O que acontece com quem é denunciado?</summary><p>A denúncia vai para a moderação; o app só consegue criar denúncias, nunca ler. Quem denunciou pode bloquear na hora, e o bloqueado não entra mais nos posts dessa pessoa.</p></details>
+      <details><summary>Dá para burlar com um app modificado?</summary><p>Não. As regras do Firebase rodam no servidor e recusam carona de quem não é motorista aprovado, reserva de quem não é verificado ou é menor, e avaliação de quem não estava no carro.</p></details>
+      <details><summary>Por que um modelo só para tudo?</summary><p>Sete módulos numa coleção: uma busca, uma regra de segurança, um contexto para a IA. Módulo novo é um valor novo no enum.</p></details>
+      <details><summary>E se a IA errar?</summary><p>Ela só preenche o formulário e a pessoa revisa. E nem a IA consegue publicar carona por quem não é motorista.</p></details>
+      <details><summary>Funciona sem internet?</summary><p>O modo demonstração e a IA local funcionam 100% offline.</p></details>
+      <details><summary>O karma pode ser fraudado?</summary><p>Hoje o próprio app soma o karma. Para produção, o cálculo vai para o servidor (Cloud Functions); está no roadmap.</p></details>
+    </div>
+  </section>
+
+  <section id="glossario">
+    <h2>Glossário rápido</h2>
+    <dl class="gloss">
+      <dt>Karma</dt><dd>Pontos de reputação ganhos ajudando, publicando e estudando.</dd>
+      <dt>Nível</dt><dd>Faixa de karma: Calouro, Veterano, Mentor, Lenda do campus.</dd>
+      <dt>Nível de confiança</dt><dd>Diferente do nível de karma: diz o quanto a pessoa foi verificada (1, 2 ou 3).</dd>
+      <dt>Squad</dt><dd>Grupo de estudo com horário, local e número de vagas.</dd>
+      <dt>Modo demonstração</dt><dd>Campus simulado no celular, sem internet, para apresentar.</dd>
+      <dt>Copiloto</dt><dd>Assistente de IA que busca no campus e escreve publicações.</dd>
+      <dt>Regras do Firebase</dt><dd>Código que roda no servidor e decide quem pode ler e gravar cada dado.</dd>
+      <dt>Placa Mercosul</dt><dd>Padrão novo de placa (ABC1D23), com a faixa azul escrita BRASIL.</dd>
+    </dl>
+  </section>
+
+  <footer>Conecta Campus 2.0 · Android nativo · Kotlin + Jetpack Compose</footer>
+</div>
+
+<script>
+(function () {
+  document.querySelectorAll('[data-gallery]').forEach(function (shell) {
+    var g = shell.querySelector('.gallery');
+    var shots = Array.prototype.slice.call(g.querySelectorAll('.shot'));
+    var count = shell.querySelector('[data-count]');
+    function current() {
+      var left = g.scrollLeft, best = 0, d = Infinity;
+      shots.forEach(function (s, i) { var dd = Math.abs(s.offsetLeft - g.offsetLeft - left); if (dd < d) { d = dd; best = i; } });
+      return best;
+    }
+    function go(i) {
+      i = Math.max(0, Math.min(shots.length - 1, i));
+      g.scrollTo({ left: shots[i].offsetLeft - g.offsetLeft, behavior: 'smooth' });
+    }
+    function update() { count.textContent = (current() + 1) + ' / ' + shots.length; }
+    shell.querySelector('[data-prev]').addEventListener('click', function () { go(current() - 1); });
+    shell.querySelector('[data-next]').addEventListener('click', function () { go(current() + 1); });
+    g.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') { e.preventDefault(); go(current() + 1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); go(current() - 1); }
+    });
+    g.addEventListener('scroll', function () { window.requestAnimationFrame(update); }, { passive: true });
+    update();
+  });
+})();
+</script>

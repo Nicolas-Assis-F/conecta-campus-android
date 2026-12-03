@@ -80,8 +80,23 @@ data class Profile(
     val helped: Int = 0,
     val focusMinutes: Int = 0,
     val streak: Int = 0,
+    /** Só preenchida no perfil da própria pessoa (fica em área privada no banco). */
+    val birthDate: Long = 0L,
+    val studentVerified: Boolean = false,
+    val driverStatus: DriverStatus = DriverStatus.NONE,
+    val cnhCategory: String = "",
+    val vehicle: Vehicle = Vehicle(),
+    val ratingSum: Int = 0,
+    val ratingCount: Int = 0,
 ) {
     val level: Level get() = Level.of(karma)
+    val trust: TrustLevel get() = when {
+        studentVerified && driverStatus == DriverStatus.APPROVED -> TrustLevel.DRIVER
+        studentVerified -> TrustLevel.STUDENT
+        else -> TrustLevel.BASIC
+    }
+    val isDriver: Boolean get() = driverStatus == DriverStatus.APPROVED
+    val rating: Double? get() = if (ratingCount > 0) ratingSum.toDouble() / ratingCount else null
 }
 
 enum class Level(val title: String, val minKarma: Int, val emoji: String) {

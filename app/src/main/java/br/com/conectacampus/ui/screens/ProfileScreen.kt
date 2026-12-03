@@ -53,6 +53,8 @@ import br.com.conectacampus.ui.components.ItemRow
 import br.com.conectacampus.ui.components.LevelRing
 import br.com.conectacampus.ui.components.Pill
 import br.com.conectacampus.ui.components.SectionHeader
+import br.com.conectacampus.ui.components.TrustPill
+import br.com.conectacampus.ui.components.trustColor
 import br.com.conectacampus.ui.theme.CampusTheme
 
 @Composable
@@ -70,6 +72,7 @@ fun ProfileScreen(
     onOpenItem: (CampusItem) -> Unit,
     onRanking: () -> Unit,
     onLogout: () -> Unit,
+    onSafety: () -> Unit = {},
 ) {
     val mine = items.filter { it.authorId == user.uid }
     val joined = items.filter { user.uid in it.participants }
@@ -101,6 +104,24 @@ fun ProfileScreen(
                 Stat("Ajudas", maxOf(profile.helped, joined.size), "🫶", Modifier.weight(1f))
                 Stat("Min foco", profile.focusMinutes, "🧠", Modifier.weight(1f))
                 Stat("Dias", profile.streak, "🔥", Modifier.weight(1f))
+            }
+
+            GlassCard(Modifier.fillMaxWidth(), onClick = onSafety, border = trustColor(profile.trust).copy(alpha = .5f)) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(48.dp).clip(CircleShape).background(trustColor(profile.trust).copy(alpha = .15f)), contentAlignment = Alignment.Center) {
+                        Text(profile.trust.emoji, fontSize = 22.sp)
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Central de segurança", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Nível ${profile.trust.step} de 3 · " + (profile.trust.let { t -> br.com.conectacampus.model.TrustLevel.entries.getOrNull(t.step)?.let { "próximo: ${it.title}" } ?: "verificação completa" }),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TrustPill(profile)
+                    }
+                    Text("›", fontSize = 26.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
 
             GlassCard(Modifier.fillMaxWidth(), onClick = onRanking) {

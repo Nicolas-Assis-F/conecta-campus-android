@@ -17,12 +17,15 @@ import br.com.conectacampus.model.CampusUser
 import br.com.conectacampus.model.ChatMessage
 import br.com.conectacampus.model.ChatThread
 import br.com.conectacampus.model.DraftValidator
+import br.com.conectacampus.model.DriverApplication
 import br.com.conectacampus.model.ItemDraft
 import br.com.conectacampus.model.ItemKind
 import br.com.conectacampus.model.ItemStatus
 import br.com.conectacampus.model.Karma
 import br.com.conectacampus.model.Notice
 import br.com.conectacampus.model.Profile
+import br.com.conectacampus.model.ReportReason
+import br.com.conectacampus.model.Safety
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
@@ -39,6 +42,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -89,13 +93,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val focus: StateFlow<FocusState> = _focus.asStateFlow()
     private var focusJob: Job? = null
 
-    val items: StateFlow<List<CampusItem>> = _repo.flatMapLatest { it?.items ?: flowOf(emptyList()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val blocked: StateFlow<Set<String>> = _repo.flatMapLatest { it?.blocked ?: flowOf(emptySet()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    val ratedRides: StateFlow<Set<String>> = _repo.flatMapLatest { it?.ratedRides ?: flowOf(emptySet()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    /** Publicações de quem eu bloqueei somem do feed, da busca e do Copiloto. */
+    val items: StateFlow<List<CampusItem>> = _repo.flatMapLatest { it?.items ?: flowOf(emptyList()) }
+        .combine(blocked) { list, b -> if (b.isEmpty()) list else list.filterNot { it.authorId in b } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val profiles: StateFlow<Map<String, Profile>> = _repo.flatMapLatest { it?.profiles ?: flowOf(emptyMap()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
     val favorites: StateFlow<Set<String>> = _repo.flatMapLatest { it?.favorites ?: flowOf(emptySet()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
-    val threads: StateFlow<List<ChatThread>> = _repo.flatMapLatest { it?.threads ?: flowOf(emptyList()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val threads: StateFlow<List<ChatThread>> = _repo.flatMapLatest { it?.threads ?: flowOf(emptyList()) }
+        .combine(blocked) { list, b -> list.filterNot { it.otherId in b } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val notices: StateFlow<List<Notice>> = _repo.flatMapLatest { it?.notices ?: flowOf(emptyList()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val me: CampusUser? get() = _repo.value?.me
+    private fun myProfile(): Profile = me?.let { profiles.value[it.uid] ?: Profile(it.uid, it.name) } ?: Profile()
 
     init {
         auth?.currentUser?.let { u ->
@@ -144,10 +157,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val u = r.user ?: return@addOnSuccessListener authError("Falha ao criar a conta.")
                 val clean = name.trim()
                 u.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(clean).build())
+                u.sendEmailVerification()
                 startSession(CampusUser(u.uid, clean, email.trim()))
                 viewModelScope.launch {
                     runCatching { _repo.value?.updateProfile(clean, course.trim()) }
-                    _toasts.emit("Bem-vindo ao campus, ${clean.substringBefore(' ')}! 🎉")
+                    _toasts.emit("Bem-vindo, ${clean.substringBefore(' ')}! Confirme o link que enviamos ao seu e-mail 📩")
                 }
             }
             .addOnFailureListener { authError(authMessage(it)) }
@@ -203,6 +217,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Valida e publica. Devolve a mensagem de erro, ou null em caso de sucesso. */
     fun publish(draft: ItemDraft, editing: CampusItem?): String? {
         DraftValidator.validate(draft)?.let { return it }
+        Safety.publishBlock(draft.kind, myProfile())?.let { return it }
         val r = _repo.value ?: return "Sessão expirada."
         val item = CampusItem(
             id = editing?.id.orEmpty(),
@@ -245,6 +260,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun join(item: CampusItem, onThread: (ChatThread) -> Unit) = launchSafe {
         if (item.isFull) { toast("Ops, não há mais vagas."); return@launchSafe }
+        Safety.joinBlock(item, myProfile(), profiles.value[item.authorId], item.authorId in blocked.value)?.let { msg -> toast(msg); return@launchSafe }
         val t = it.join(item)
         it.addKarma(Karma.JOIN, helped = if (item.kind == ItemKind.REQUEST || item.kind == ItemKind.LOST_FOUND) 1 else 0)
         toast("${item.kind.joinedLabel}! +${Karma.JOIN} karma")
@@ -263,6 +279,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun markRead(threadId: String) = launchSafe { it.markThreadRead(threadId) }
     fun markNoticesRead() = launchSafe { it.markNoticesRead() }
     fun updateProfile(name: String, course: String) = launchSafe { it.updateProfile(name.trim(), course.trim()); toast("Perfil atualizado") }
+
+    // ------------------------------------------------------------ segurança
+
+    fun setBirthDate(birth: Long) = launchSafe {
+        if (birth >= System.currentTimeMillis()) { toast("Data de nascimento inválida."); return@launchSafe }
+        it.setBirthDate(birth)
+        toast("Data de nascimento salva · ${Safety.age(birth)} anos")
+    }
+
+    fun verifyStudent() = launchSafe {
+        val email = it.me.email
+        when {
+            !Safety.isInstitutionalEmail(email) -> toast("Use um e-mail institucional (.edu.br) para se verificar.")
+            it.refreshStudentVerification() -> toast("Estudante verificado! 🎓")
+            else -> toast("Ainda não confirmado. Reenviamos o link para $email")
+        }
+    }
+
+    /** Valida e envia o cadastro de motorista. Devolve o erro, ou null se foi enviado. */
+    fun submitDriver(app: DriverApplication): String? {
+        val r = _repo.value ?: return "Sessão expirada."
+        Safety.validateDriver(app, myProfile().birthDate)?.let { return it }
+        viewModelScope.launch {
+            try { r.submitDriver(app); toast("Cadastro enviado para análise 🛡️") } catch (e: Exception) { toast("Não foi possível enviar: ${e.localizedMessage}") }
+        }
+        return null
+    }
+
+    fun rate(item: CampusItem, stars: Int) = launchSafe { it.rate(item, stars); toast("Obrigado pela avaliação! ${"★".repeat(stars)}") }
+
+    fun report(targetId: String, targetName: String, itemId: String, reason: ReportReason, details: String, alsoBlock: Boolean) = launchSafe {
+        it.report(targetId, targetName, itemId, reason, details)
+        if (alsoBlock) it.setBlocked(targetId, true)
+        toast(if (alsoBlock) "Denúncia enviada e pessoa bloqueada" else "Denúncia enviada. Obrigado por proteger o campus")
+    }
+
+    fun setBlocked(uid: String, blocked: Boolean) = launchSafe { it.setBlocked(uid, blocked); toast(if (blocked) "Pessoa bloqueada" else "Desbloqueado") }
 
     // ------------------------------------------------------------------ AI
 
