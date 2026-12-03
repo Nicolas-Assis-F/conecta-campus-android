@@ -1,82 +1,124 @@
-# Conecta Campus
+# Conecta Campus 2.0
 
-Aplicativo Android nativo em Kotlin para aproximar estudantes que precisam ou podem oferecer ajuda. O mural reúne material de estudo, caronas, achados e perdidos, doações e outros pedidos úteis para a comunidade acadêmica.
+**O super-app da vida universitária.** Caronas, squads de estudo, mercado, eventos, achados e perdidos e pedidos de ajuda — tudo ao vivo, num só lugar, com um **Copiloto de IA** que escreve seus posts e busca no campus por você, e um sistema de **reputação (karma)** que transforma ajudar em status.
 
-O projeto foi inspirado na estrutura didática do repositório `profbaiao/aulaMobile`: Jetpack Compose, Navigation, Firebase Authentication e Firebase Realtime Database. Em vez de um CRUD genérico, aqui essas tecnologias sustentam um produto que pode ser usado de verdade no campus.
+<p>
+<img src="docs/screens/onboarding.png" width="200"/>
+<img src="docs/screens/home.png" width="200"/>
+<img src="docs/screens/carona.png" width="200"/>
+<img src="docs/screens/chat.png" width="200"/>
+</p>
+<p>
+<img src="docs/screens/compositor-ia.png" width="200"/>
+<img src="docs/screens/copiloto.png" width="200"/>
+<img src="docs/screens/perfil.png" width="200"/>
+<img src="docs/screens/ranking.png" width="200"/>
+</p>
 
-## O que já funciona
+## O problema
 
-- cadastro e login com e-mail e senha;
-- mural atualizado em tempo real;
-- criação, edição, conclusão e exclusão de publicações;
-- busca e filtro por categoria;
-- favoritos separados por usuário;
-- perfil com resumo da atividade;
-- modo demonstração, para apresentar sem depender da internet ou do Firebase;
-- validação dos formulários e mensagens de erro;
-- regras de segurança do Realtime Database.
+A vida no campus acontece espalhada em dezenas de grupos de WhatsApp: "alguém de carona pro centro?", "vendo calculadora", "perdi minha chave", "quem topa estudar cálculo?". As mensagens se perdem, ninguém sabe quem é confiável e quem ajuda não ganha nada por isso.
 
-## Abrir e executar hoje
+## A proposta
 
-1. Abra esta pasta no Android Studio.
-2. Espere o Gradle sincronizar.
-3. Crie ou escolha um emulador Android (API 24 ou superior).
-4. Clique em **Run ▶**.
-5. Na tela inicial, clique em **Entrar no modo demonstração**.
+Um app nativo Android que organiza **tudo que circula no campus** em módulos com regras próprias, conversa direta entre as pessoas e uma camada de inteligência e gamificação por cima.
 
-O modo demonstração permite testar todas as telas e o CRUD durante a apresentação. Os dados duram enquanto o app estiver aberto.
+| Módulo | O que faz |
+|---|---|
+| 🙋 **Pedidos de ajuda** | Pedidos com urgência (normal / hoje / urgente), destacados ao vivo para quem pode ajudar |
+| 🤝 **Ofertas** | Monitorias, doações, empréstimos |
+| 🚗 **Caronas** | Origem → destino, horário de saída com contagem regressiva, vagas, valor por vaga, reserva com 1 toque |
+| 📚 **Squads de estudo** | Grupos com lotação, horário e local; vinculados ao modo foco |
+| 🛍️ **Mercado** | Venda ou doação de livros, calculadoras, jalecos… |
+| 🎉 **Eventos** | Confirmação de presença, lotação, contagem regressiva |
+| 🔎 **Achados e perdidos** | Quem achou e quem perdeu se encontram |
+| 💬 **Chat** | Conversa 1:1 aberta automaticamente ao responder um post, com respostas rápidas sugeridas pela IA |
+| ✨ **Copiloto IA** | Pergunte "tem carona pro centro hoje?" e ele responde com cards reais do campus; se nada servir, transforma a pergunta em publicação |
+| ✍️ **Compositor com IA** | Escreva "saindo do terminal norte pro campus amanhã 7h, 3 vagas, 5 reais" → vira uma carona completa (rota, horário, vagas, preço, título, tags) |
+| 🏆 **Karma, níveis e ranking** | Calouro → Veterano → Mentor → Lenda do campus, 9 conquistas, pódio dos heróis do campus |
+| 🧠 **Modo foco** | Pomodoro (15/25/50/90 min) que rende karma ao concluir |
+| 🔔 **Notificações** | Alguém entrou no seu squad, mensagem nova, pedido urgente perto de você |
 
-## Conectar ao Firebase
+### Diferenciais de produto
+- **"Agora no campus"**: carrossel ao vivo com o que é urgente ou começa nas próximas horas.
+- **Busca tolerante**: ignora acentos e maiúsculas e ranqueia por relevância (título > tags > corpo).
+- **IA que nunca falha**: com chave do Grok usa o modelo da xAI; sem chave ou sem internet cai automaticamente numa IA local em português (regras + regex) que roda no aparelho.
+- **Modo demonstração vivo**: dados realistas, chat que responde sozinho e um pedido urgente que "chega" 40 s depois de entrar — perfeito para apresentar sem internet.
+- **Design próprio**: tema escuro "midnight + lime" (e tema claro), tipografia Space Grotesk + Plus Jakarta Sans, fundo aurora animado, anéis de progresso, microinterações de toque, cores por módulo.
 
-Siga [FIREBASE.md](FIREBASE.md). O resumo é: criar o projeto, cadastrar o app Android com o pacote `br.com.conectacampus`, colocar `google-services.json` dentro de `app/`, ativar Authentication por e-mail/senha, criar o Realtime Database e publicar as regras de [firebase-database-rules.json](firebase-database-rules.json).
+## Executar
 
-O Gradle detecta o arquivo `app/google-services.json` automaticamente. Sem ele, compila em modo demonstração; com ele, ativa o Firebase real.
+1. Abra a pasta no Android Studio e aguarde o Gradle sincronizar.
+2. Rode num emulador/aparelho Android 7.0+ (API 24).
+3. Na tela de entrada, toque em **Explorar o campus demo**.
 
-> O arquivo `google-services.json` está no `.gitignore` porque pertence ao seu projeto Firebase. Não use o arquivo de outro projeto.
+```bash
+./gradlew testDebugUnitTest   # testes da IA local, busca, validação e níveis
+./gradlew assembleDebug       # APK em app/build/outputs/apk/debug/
+```
 
-## Estrutura importante
+### Ligar o Grok (opcional)
+
+Crie uma chave em [console.x.ai](https://console.x.ai) e adicione ao `local.properties` (que **não** vai para o Git):
+
+```properties
+XAI_API_KEY=xai-...
+XAI_MODEL=grok-4.6
+```
+
+Sincronize o Gradle e rode de novo. O Perfil e o Copiloto passam a mostrar **Grok · xAI**. Se a API falhar, o app volta para a IA local sem o usuário perceber.
+
+> Para produção, a chave deve ficar num backend (ex.: Cloud Function) que faz a chamada ao Grok — chave embutida no APK pode ser extraída.
+
+### Ligar o Firebase (opcional)
+
+Siga [FIREBASE.md](FIREBASE.md). Sem `app/google-services.json` o app compila e funciona no modo demonstração.
+
+## Arquitetura
 
 ```text
 app/src/main/java/br/com/conectacampus/
-├── MainActivity.kt
 ├── model/
-│   ├── HelpPost.kt              # modelos de dados
-│   └── PostValidator.kt         # regras do formulário
+│   ├── Models.kt          # CampusItem (modelo único p/ os 7 tipos), Profile, Level, Chat, Notice
+│   └── Rules.kt           # validação, karma, conquistas, busca com relevância
+├── ai/
+│   ├── CampusAi.kt        # contrato do copiloto: compose / ask / replies
+│   ├── LocalAi.kt         # IA offline em português (fallback e modo demo)
+│   └── GrokAi.kt          # xAI chat/completions com saída JSON + RAG nos itens do campus
+├── data/
+│   ├── CampusRepository.kt
+│   ├── DemoRepository.kt  # campus simulado e "vivo"
+│   └── FirebaseRepository.kt  # Realtime Database com mapeamento manual
 └── ui/
-    ├── AppViewModel.kt          # autenticação, Firebase e CRUD
-    ├── ConectaCampusApp.kt      # navegação e estado principal
-    ├── components/              # cards e formulário
-    ├── screens/                 # login, mural, meus posts e perfil
-    └── theme/                   # cores e tema Material 3
+    ├── AppViewModel.kt    # sessão, auth, ações, copiloto, foco, preferências
+    ├── ConectaCampusApp.kt# navegação, barra flutuante, sheet de criação
+    ├── components/        # design system: cards, anéis, aurora, botões, pílulas
+    ├── screens/           # Home, Explorar, Detalhe, Compositor, Copiloto, Chat, Perfil, Ranking, Foco…
+    └── theme/             # cores, tipografia e formas
 ```
 
-No Firebase, os dados ficam organizados assim:
+**Decisões principais**
+- **Um modelo para tudo** (`CampusItem` + `ItemKind`): uma coleção no banco, busca e IA unificadas, e novos módulos custam um `enum`.
+- **Repositório como contrato**: as telas não sabem se é Firebase ou demo.
+- **IA plugável**: `CampusAi` com duas implementações e fallback automático.
+- **Estado em `StateFlow`** + Compose; nada de regra de negócio nas telas.
+
+### Dados no Firebase
 
 ```text
-posts/{postId}
-users/{uid}/profile
-users/{uid}/favorites/{postId}
+items/{itemId}                     publicações (participants/{uid} escrito pelo próprio participante)
+profiles/{uid}                     perfil público e karma (ranking)
+users/{uid}/favorites/{itemId}     salvos (privado)
+userThreads/{uid}/{threadId}       caixa de conversas de cada pessoa
+messages/{threadId}/{msgId}        mensagens (threadId contém os uids dos dois membros)
+notices/{uid}/{noticeId}           notificações
 ```
 
-## Testes e comandos
+As regras em [firebase-database-rules.json](firebase-database-rules.json) garantem que só o autor edita o post, que cada pessoa só entra/sai em seu próprio nome (respeitando a lotação), que só os dois membros leem uma conversa e que mensagens não podem ser forjadas.
 
-No terminal do Android Studio:
-
-```bash
-./gradlew test
-./gradlew assembleDebug
-```
-
-O APK de teste é gerado em `app/build/outputs/apk/debug/app-debug.apk`.
-
-## Como explicar o código
-
-1. **Compose** desenha cada tela usando funções `@Composable`.
-2. **Navigation** troca entre Mural, Meus posts e Perfil.
-3. **AppViewModel** guarda o estado e evita colocar regras de negócio nas telas.
-4. **Firebase Auth** identifica o usuário.
-5. **Realtime Database** envia alterações do mural imediatamente para todos os aparelhos conectados.
-6. **Regras do banco** garantem que apenas o autor edite ou exclua sua publicação.
-
-Veja o roteiro pronto em [APRESENTACAO.md](APRESENTACAO.md).
-
+## Roadmap para o mercado
+- Login com e-mail institucional e selo de verificação por universidade (multi-campus).
+- Push notifications (FCM) e lembrete de saída de carona.
+- Karma calculado no servidor (Cloud Functions) para impedir fraude; denúncia e moderação.
+- Mapa do campus com pins ao vivo; avaliação após carona/troca.
+- Monetização: destaque de eventos para atléticas/CAs, parcerias com cantinas e livrarias.

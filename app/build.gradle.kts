@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -10,6 +12,14 @@ if (hasFirebaseConfig) {
     apply(plugin = "com.google.gms.google-services")
 }
 
+// Copiloto com Grok (xAI): coloque XAI_API_KEY=... em local.properties (não vai para o Git).
+// Sem chave, o app usa a IA local — tudo continua funcionando offline.
+val localProps = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+fun secret(name: String, default: String = "") =
+    (localProps.getProperty(name) ?: System.getenv(name) ?: default).replace("\"", "")
+
 android {
     namespace = "br.com.conectacampus"
     compileSdk = 37
@@ -18,10 +28,12 @@ android {
         applicationId = "br.com.conectacampus"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "FIREBASE_CONFIGURED", hasFirebaseConfig.toString())
+        buildConfigField("String", "XAI_API_KEY", "\"${secret("XAI_API_KEY")}\"")
+        buildConfigField("String", "XAI_MODEL", "\"${secret("XAI_MODEL", "grok-4.6")}\"")
     }
 
     buildFeatures {

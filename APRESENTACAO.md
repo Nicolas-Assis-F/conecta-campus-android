@@ -1,48 +1,36 @@
-# Roteiro para apresentar em 4 minutos
+# Roteiro de apresentação — 5 minutos
 
-## 1. Problema e proposta — 30 segundos
+## 1. Problema — 30 s
 
-> “Estudantes frequentemente precisam de um material, uma carona, recuperar um objeto perdido ou doar algo, mas essas mensagens se perdem em vários grupos. O Conecta Campus centraliza essas necessidades em um mural organizado e pesquisável.”
+> "A vida no campus acontece em 30 grupos de WhatsApp. Carona, material, item perdido, evento — tudo se perde. E quem ajuda não ganha nada por isso. O Conecta Campus junta tudo num app só, ao vivo, com IA e reputação."
 
-## 2. Demonstração — 2 minutos
+## 2. Demo — 3 min (modo demonstração, funciona offline)
 
-1. Entre pelo **modo demonstração** ou faça login no Firebase.
-2. No **Mural**, mostre as categorias, a busca e o botão de favorito.
-3. Toque em **+** e crie uma publicação realista, por exemplo:
-   - categoria: Material de estudo;
-   - título: `Monitoria de programação`;
-   - descrição: `Posso ajudar iniciantes com lógica na quarta-feira à tarde.`;
-   - local: `Biblioteca — mesa 4`;
-   - contato: seu e-mail.
-4. Abra **Meus posts**, edite a publicação e marque como resolvida.
-5. Abra **Perfil** e mostre os números e o estado da conexão.
+1. **Onboarding** → **Explorar o campus demo**.
+2. **Home**: mostre o anel de nível e o karma, o grid de módulos e o carrossel **Agora no campus** (a carona sai em 25 min, contagem ao vivo).
+3. **Copiloto**: toque em "Pergunte ao campus…" → "Tem carona pro campus hoje?". Ele responde com cards reais. Pergunte algo que não existe ("alguém tem violoncelo?") → **Transformar em publicação**.
+4. **Compositor com IA**: no **+** → **Escrever com IA**, digite
+   `saindo do terminal norte pro campus amanhã 7h, tenho 3 vagas, 5 reais cada` → **Organizar com IA**. Mostre rota, horário, vagas, preço e prévia preenchidos. Publique (+5 karma, conquista "Carona amiga" desbloqueada).
+5. **Carona do João** → **Reservar vaga** (+10 karma) → o chat abre e o João responde sozinho; mostre as **respostas rápidas** da IA.
+6. Volte para a Home: depois de ~40 s chega um **pedido urgente ao vivo** e o sino de notificações acende.
+7. **Perfil**: conquistas, minhas publicações, troca para tema **claro**. **Ranking** com pódio. **Modo foco** com o timer.
 
-## 3. Explicação técnica — 1 minuto
+## 3. Técnica — 1 min
 
-> “O front-end é nativo Android, feito em Kotlin com Jetpack Compose. A Navigation organiza as páginas. Um ViewModel concentra o estado e as operações. O Firebase Authentication cuida das contas e o Realtime Database mantém o mural sincronizado. Implementei CRUD completo: criar, ler, atualizar e excluir. As regras do banco impedem que um usuário altere o post de outro.”
+> "É Android nativo em Kotlin com Jetpack Compose. Um único modelo de dados cobre os 7 tipos de publicação, o que deixa banco, busca e IA unificados. As telas falam com uma interface de repositório que tem duas implementações: Firebase Realtime Database e um campus simulado. O Copiloto também é uma interface: usa o Grok da xAI quando há chave e cai numa IA local em português quando não há — o app nunca fica sem resposta. As regras do banco garantem que só o autor edita o post, que cada um só entra em seu próprio nome respeitando a lotação, e que só os dois participantes leem uma conversa."
 
-Mostre rapidamente estes arquivos:
+Arquivos para mostrar: `model/Models.kt`, `ai/LocalAi.kt`, `ai/GrokAi.kt`, `data/CampusRepository.kt`, `firebase-database-rules.json`, `ui/screens/HomeScreen.kt`.
 
-- `ConectaCampusApp.kt`: navegação e estrutura das páginas;
-- `HomeScreen.kt`: interface do mural;
-- `AppViewModel.kt`: autenticação e operações no banco;
-- `firebase-database-rules.json`: autorização no servidor.
+## 4. Fechamento — 30 s
 
-## 4. Fechamento — 30 segundos
+> "O próximo passo é multi-campus com e-mail institucional verificado, push notifications e karma calculado no servidor. A monetização vem de destaque de eventos para atléticas e parcerias com o comércio do entorno."
 
-> “O projeto pode começar em uma turma e crescer para todo o campus. Próximos passos seriam notificações, denúncia de conteúdo e confirmação de e-mail institucional. A versão atual já resolve o fluxo principal e pode ser testada sem internet no modo demonstração.”
+## Perguntas prováveis
 
-## Perguntas que podem fazer
+**Por que um modelo só para tudo?** Sete módulos com uma coleção: uma busca, uma regra de segurança, um contexto para a IA. Novo módulo = novo valor no `enum`.
 
-**Por que Realtime Database?**  
-Porque o mural recebe mudanças em tempo real e o modelo JSON é simples para um CRUD didático.
+**E se a IA errar?** Ela só preenche o formulário; a pessoa revisa antes de publicar. No Copiloto, o Grok recebe só os itens reais e o app descarta ids inventados.
 
-**Onde os dados ficam?**  
-Na nuvem do Firebase, separados entre publicações públicas para usuários autenticados e dados privados de cada usuário.
+**E a chave do Grok?** Fica em `local.properties`, fora do Git. Em produção iria para um backend.
 
-**Qual é a diferença entre front-end e banco?**  
-Compose é a interface que o usuário toca. O Firebase autentica e persiste os dados. O ViewModel conecta os dois.
-
-**O que acontece sem internet?**  
-Para a aula, o modo demonstração mantém o fluxo funcional. Em produção, pode-se habilitar cache offline do Firebase.
-
+**Funciona offline?** O modo demonstração e a IA local funcionam 100% offline.
