@@ -2,19 +2,68 @@
   "rules": {
     ".read": false,
     ".write": false,
-    "posts": {
+
+    "items": {
       ".read": "auth != null",
-      "$postId": {
+      ".indexOn": ["createdAt"],
+      "$itemId": {
         ".write": "auth != null && ((!data.exists() && newData.child('authorId').val() === auth.uid) || (data.exists() && data.child('authorId').val() === auth.uid && (!newData.exists() || newData.child('authorId').val() === auth.uid)))",
-        ".validate": "newData.hasChildren(['id', 'authorId', 'authorName', 'title', 'description', 'category', 'location', 'contact', 'createdAt', 'resolved']) && newData.child('id').val() === $postId && newData.child('title').isString() && newData.child('title').val().length >= 5 && newData.child('description').isString() && newData.child('description').val().length >= 15"
+        ".validate": "!newData.exists() || (newData.hasChildren(['id', 'kind', 'authorId', 'authorName', 'title', 'description', 'createdAt', 'status']) && newData.child('id').val() === $itemId && newData.child('title').isString() && newData.child('title').val().length >= 5 && newData.child('title').val().length <= 80 && newData.child('description').isString() && newData.child('description').val().length >= 15 && newData.child('description').val().length <= 500 && newData.child('kind').val().matches(/^(REQUEST|OFFER|RIDE|SQUAD|MARKET|EVENT|LOST_FOUND)$/) && newData.child('status').val().matches(/^(OPEN|DONE)$/))",
+        "participants": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && data.parent().parent().child('authorId').val() !== auth.uid && (newData.exists() === false || data.parent().parent().child('capacity').val() == 0 || data.parent().numChildren() < data.parent().parent().child('capacity').val() || data.exists())",
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          }
+        }
       }
     },
+
+    "profiles": {
+      ".read": "auth != null",
+      ".indexOn": ["karma"],
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        "karma": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "name": { ".validate": "newData.isString() && newData.val().length <= 40" }
+      }
+    },
+
     "users": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid"
       }
+    },
+
+    "userThreads": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$threadId": {
+          ".write": "auth != null && $threadId.contains(auth.uid) && $threadId.contains($uid)"
+        }
+      }
+    },
+
+    "messages": {
+      "$threadId": {
+        ".read": "auth != null && $threadId.contains(auth.uid)",
+        ".indexOn": ["sentAt"],
+        "$msgId": {
+          ".write": "auth != null && $threadId.contains(auth.uid) && !data.exists() && newData.child('senderId').val() === auth.uid",
+          ".validate": "newData.hasChildren(['senderId', 'text', 'sentAt']) && newData.child('text').isString() && newData.child('text').val().length <= 1000"
+        }
+      }
+    },
+
+    "notices": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".indexOn": ["createdAt"],
+        "$noticeId": {
+          ".write": "auth != null && (auth.uid === $uid || !data.exists())",
+          ".validate": "newData.hasChildren(['title', 'createdAt'])"
+        }
+      }
     }
   }
 }
-
