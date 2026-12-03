@@ -42,6 +42,8 @@ object Format {
     fun clock(ts: Long): String = SimpleDateFormat("HH:mm", br).format(Date(ts))
     fun fullDate(ts: Long): String = SimpleDateFormat("EEEE, dd 'de' MMMM 'às' HH:mm", br).format(Date(ts)).replaceFirstChar { it.uppercase() }
 
+    fun date(ts: Long): String = SimpleDateFormat("dd/MM/yyyy", br).format(Date(ts))
+
     fun sameDay(a: Long, b: Long): Boolean {
         val ca = Calendar.getInstance().apply { timeInMillis = a }
         val cb = Calendar.getInstance().apply { timeInMillis = b }

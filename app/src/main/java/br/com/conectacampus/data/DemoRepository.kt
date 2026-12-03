@@ -4,11 +4,15 @@ import br.com.conectacampus.model.CampusItem
 import br.com.conectacampus.model.CampusUser
 import br.com.conectacampus.model.ChatMessage
 import br.com.conectacampus.model.ChatThread
+import br.com.conectacampus.model.DriverApplication
+import br.com.conectacampus.model.DriverStatus
 import br.com.conectacampus.model.ItemKind
 import br.com.conectacampus.model.ItemStatus
 import br.com.conectacampus.model.Notice
 import br.com.conectacampus.model.Profile
+import br.com.conectacampus.model.ReportReason
 import br.com.conectacampus.model.Urgency
+import br.com.conectacampus.model.Vehicle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,12 +43,16 @@ class DemoRepository(private val now: Long = System.currentTimeMillis()) : Campu
     private val _messages = MutableStateFlow(seedMessages())
     private val _threads = MutableStateFlow(seedThreads())
     private val _notices = MutableStateFlow(seedNotices())
+    private val _blocked = MutableStateFlow<Set<String>>(emptySet())
+    private val _rated = MutableStateFlow<Set<String>>(emptySet())
 
     override val items: StateFlow<List<CampusItem>> = _items
     override val profiles: StateFlow<Map<String, Profile>> = _profiles
     override val favorites: StateFlow<Set<String>> = _favorites
     override val threads: StateFlow<List<ChatThread>> = _threads
     override val notices: StateFlow<List<Notice>> = _notices
+    override val blocked: StateFlow<Set<String>> = _blocked
+    override val ratedRides: StateFlow<Set<String>> = _rated
 
     init {
         // Um pedido urgente aparece ao vivo — ótimo para demonstrar o "Agora no campus".
@@ -172,6 +180,44 @@ class DemoRepository(private val now: Long = System.currentTimeMillis()) : Campu
         _notices.update { list -> list.map { it.copy(read = true) } }
     }
 
+    // ------------------------------------------------------------ segurança
+
+    private fun updateMe(f: (Profile) -> Profile) = _profiles.update { it + (ME to f(it.getValue(ME))) }
+
+    override suspend fun setBirthDate(birthDate: Long) = updateMe { if (it.birthDate > 0) it else it.copy(birthDate = birthDate) }
+
+    override suspend fun refreshStudentVerification(): Boolean {
+        updateMe { it.copy(studentVerified = true) }
+        return true
+    }
+
+    override suspend fun submitDriver(app: DriverApplication) {
+        updateMe { it.copy(driverStatus = DriverStatus.PENDING, cnhCategory = app.cnhCategory, vehicle = app.vehicle) }
+        // Na demonstração a análise é automática; em produção uma pessoa da equipe confere a CNH.
+        scope.launch {
+            delay(4_000)
+            updateMe { it.copy(driverStatus = DriverStatus.APPROVED) }
+            notify("🛡️", "Você é motorista verificado!", "CNH e veículo aprovados. Já pode oferecer caronas.", "")
+        }
+    }
+
+    override suspend fun rate(item: CampusItem, stars: Int) {
+        if (item.id in _rated.value) return
+        _rated.update { it + item.id }
+        _profiles.update { map ->
+            val d = map[item.authorId] ?: return@update map
+            map + (d.uid to d.copy(ratingSum = d.ratingSum + stars.coerceIn(1, 5), ratingCount = d.ratingCount + 1))
+        }
+    }
+
+    override suspend fun report(targetId: String, targetName: String, itemId: String, reason: ReportReason, details: String) {
+        notify("🚩", "Denúncia recebida", "Sobre $targetName: ${reason.label}. A equipe analisa em até 24 h.", itemId)
+    }
+
+    override suspend fun setBlocked(uid: String, blocked: Boolean) {
+        _blocked.update { if (blocked) it + uid else it - uid }
+    }
+
     private fun notify(icon: String, title: String, body: String, itemId: String) {
         _notices.update { listOf(Notice(newId("n"), icon, title, body, itemId, System.currentTimeMillis())) + it }
     }
@@ -186,18 +232,24 @@ class DemoRepository(private val now: Long = System.currentTimeMillis()) : Campu
         set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
     }.timeInMillis
 
+    private fun birth(y: Int, m: Int, d: Int) = Calendar.getInstance().apply { set(y, m - 1, d, 12, 0, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+
     private fun ago(minutes: Int) = now - minutes * 60_000L
     private fun inMin(minutes: Int) = now + minutes * 60_000L
 
     private fun seedProfiles() = listOf(
-        Profile(ME, "Alex Rocha", "Ciência da Computação", karma = 235, helped = 4, focusMinutes = 95, streak = 4),
-        Profile("maria", "Maria Souza", "Medicina", 820, 31, 1240, 21),
-        Profile("joao", "João Lima", "Engenharia Civil", 455, 18, 300, 9),
-        Profile("ana", "Ana Clara", "Direito", 310, 12, 410, 6),
-        Profile("pedro", "Pedro Henrique", "Análise e Desenv. de Sistemas", 268, 10, 520, 3),
-        Profile("livia", "Lívia Martins", "Design", 190, 7, 150, 2),
-        Profile("rafael", "Rafael Costa", "Administração", 140, 4, 60, 1),
-        Profile("camila", "Camila Duarte", "Psicologia", 96, 3, 200, 5),
+        Profile(ME, "Alex Rocha", "Ciência da Computação", karma = 235, helped = 4, focusMinutes = 95, streak = 4,
+            birthDate = birth(2003, 5, 14), studentVerified = true),
+        Profile("maria", "Maria Souza", "Medicina", 820, 31, 1240, 21, studentVerified = true,
+            driverStatus = DriverStatus.APPROVED, cnhCategory = "B", vehicle = Vehicle("Fiat Argo", "Vermelho", "PXT3C45"), ratingSum = 146, ratingCount = 30),
+        Profile("joao", "João Lima", "Engenharia Civil", 455, 18, 300, 9, studentVerified = true,
+            driverStatus = DriverStatus.APPROVED, cnhCategory = "AB", vehicle = Vehicle("Chevrolet Onix", "Prata", "RIO2A18"), ratingSum = 98, ratingCount = 20),
+        Profile("ana", "Ana Clara", "Direito", 310, 12, 410, 6, studentVerified = true),
+        Profile("pedro", "Pedro Henrique", "Análise e Desenv. de Sistemas", 268, 10, 520, 3, studentVerified = true),
+        Profile("livia", "Lívia Martins", "Design", 190, 7, 150, 2, studentVerified = true,
+            driverStatus = DriverStatus.APPROVED, cnhCategory = "B", vehicle = Vehicle("Hyundai HB20", "Branco", "QWE4F56"), ratingSum = 43, ratingCount = 9),
+        Profile("rafael", "Rafael Costa", "Administração", 140, 4, 60, 1, studentVerified = true),
+        Profile("camila", "Camila Duarte", "Psicologia", 96, 3, 200, 5, studentVerified = true),
         Profile("lucas", "Lucas Ferreira", "Arquitetura", 58, 1, 30, 0),
     )
 
@@ -211,15 +263,19 @@ class DemoRepository(private val now: Long = System.currentTimeMillis()) : Campu
         CampusItem("i-carona-norte", ItemKind.RIDE, "joao", "João Lima", "Carona Terminal Norte → Campus Centro",
             "Saio todo dia nesse horário. Ar-condicionado, playlist colaborativa e zero atraso. Divisão simbólica da gasolina.",
             "Terminal Norte", listOf("diária"), ago(90), startsAt = inMin(25), capacity = 4, price = 5.0,
-            origin = "Terminal Norte", destination = "Campus Centro", participants = mapOf("ana" to "Ana Clara", "lucas" to "Lucas Ferreira")),
+            origin = "Terminal Norte", destination = "Campus Centro", participants = mapOf("ana" to "Ana Clara", "pedro" to "Pedro Henrique")),
         CampusItem("i-carona-shopping", ItemKind.RIDE, "livia", "Lívia Martins", "Carona Campus → Shopping Sul",
             "Vou ao shopping depois da aula, cabem mais três. Posso deixar no caminho da Av. Brasil.",
             "Estacionamento B", listOf(), ago(30), startsAt = inMin(190), capacity = 3, price = 0.0,
             origin = "Estacionamento B", destination = "Shopping Sul"),
+        CampusItem("i-carona-ontem", ItemKind.RIDE, "maria", "Maria Souza", "Carona Campus → Centro (fim de tarde)",
+            "Saio do estacionamento da Saúde direto pro centro, passando pela Av. Brasil. Pontualidade britânica.",
+            "Estacionamento da Saúde", listOf(), ago(1700), status = ItemStatus.DONE, startsAt = ago(1500), capacity = 3, price = 4.0,
+            origin = "Estacionamento da Saúde", destination = "Centro", participants = mapOf(ME to "Alex Rocha", "camila" to "Camila Duarte")),
         CampusItem("i-anatomia", ItemKind.SQUAD, "maria", "Maria Souza", "Revisão de Anatomia — sistema nervoso",
             "Vamos revisar com o atlas e flashcards no Anki. Trago modelos 3D do laboratório. Nível: 2º período.",
             "Biblioteca — sala de estudos 4", listOf("anatomia", "medicina"), ago(200), startsAt = inMin(140), capacity = 8,
-            participants = mapOf("camila" to "Camila Duarte", "ana" to "Ana Clara", "pedro" to "Pedro Henrique", "lucas" to "Lucas Ferreira", "rafael" to "Rafael Costa", "livia" to "Lívia Martins")),
+            participants = mapOf("camila" to "Camila Duarte", "ana" to "Ana Clara", "pedro" to "Pedro Henrique", "joao" to "João Lima", "rafael" to "Rafael Costa", "livia" to "Lívia Martins")),
         CampusItem("i-kotlin", ItemKind.SQUAD, ME, "Alex Rocha", "Squad de Kotlin para o projeto mobile",
             "Montando squad pra destravar Jetpack Compose, Firebase e arquitetura MVVM. Cada um traz uma dúvida e a gente resolve junto.",
             "Bloco B — Laboratório 3", listOf("kotlin", "programação"), ago(600), startsAt = at(1, 14), capacity = 6,
@@ -279,6 +335,7 @@ class DemoRepository(private val now: Long = System.currentTimeMillis()) : Campu
 
     private fun seedNotices() = listOf(
         Notice("n1", "🚗", "Sua carona sai em 25 min", "João Lima • Terminal Norte → Campus Centro", "i-carona-norte", ago(3)),
+        Notice("n4", "⭐", "Como foi a carona com Maria?", "Avalie o motorista: isso ajuda todo mundo a escolher com segurança.", "i-carona-ontem", ago(20)),
         Notice("n2", "⚡", "Você subiu para Veterano!", "Passou de 100 de karma. Continue ajudando para virar Mentor.", "", ago(300), read = true),
         Notice("n3", "📚", "Camila entrou no seu squad", "Squad de Kotlin para o projeto mobile", "i-kotlin", ago(400), read = true),
     )

@@ -89,6 +89,8 @@ fun ComposerScreen(
     onBack: () -> Unit,
     onCompose: (String, (ItemDraft) -> Unit) -> Unit,
     onPublish: (ItemDraft) -> String?,
+    canDrive: Boolean = true,
+    onVerifyDriver: () -> Unit = {},
 ) {
     var draft by remember { mutableStateOf(editing?.toDraft() ?: ItemDraft(kind = initialKind ?: ItemKind.REQUEST, capacity = defaultCapacity(initialKind ?: ItemKind.REQUEST))) }
     var rough by rememberSaveable { mutableStateOf(prefill) }
@@ -155,6 +157,22 @@ fun ComposerScreen(
 
             when (draft.kind) {
                 ItemKind.RIDE -> {
+                    if (!canDrive) {
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CampusTheme.colors.warning.copy(alpha = .12f))
+                                .border(1.dp, CampusTheme.colors.warning.copy(alpha = .5f), RoundedCornerShape(18.dp)).padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("🛡️ Só motoristas verificados oferecem carona", style = MaterialTheme.typography.titleSmall)
+                                Text("Precisa ter 18+, CNH válida e carro cadastrado.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(
+                                "Verificar", style = MaterialTheme.typography.labelLarge, color = CampusTheme.colors.warning,
+                                modifier = Modifier.clip(CircleShape).pressable(onVerifyDriver).padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CampusField(draft.origin, { draft = draft.copy(origin = it) }, "Saindo de", "Terminal Norte", Modifier.weight(1f))
                         CampusField(draft.destination, { draft = draft.copy(destination = it) }, "Indo para", "Campus Centro", Modifier.weight(1f))

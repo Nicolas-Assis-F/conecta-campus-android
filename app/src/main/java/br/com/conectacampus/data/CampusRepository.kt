@@ -4,9 +4,11 @@ import br.com.conectacampus.model.CampusItem
 import br.com.conectacampus.model.CampusUser
 import br.com.conectacampus.model.ChatMessage
 import br.com.conectacampus.model.ChatThread
+import br.com.conectacampus.model.DriverApplication
 import br.com.conectacampus.model.ItemStatus
 import br.com.conectacampus.model.Notice
 import br.com.conectacampus.model.Profile
+import br.com.conectacampus.model.ReportReason
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -21,6 +23,10 @@ interface CampusRepository {
     val favorites: StateFlow<Set<String>>
     val threads: StateFlow<List<ChatThread>>
     val notices: StateFlow<List<Notice>>
+    /** Pessoas que eu bloqueei: somem do feed e não conseguem entrar nos meus posts. */
+    val blocked: StateFlow<Set<String>>
+    /** Caronas que eu já avaliei. */
+    val ratedRides: StateFlow<Set<String>>
 
     fun messages(threadId: String): Flow<List<ChatMessage>>
 
@@ -38,6 +44,17 @@ interface CampusRepository {
     suspend fun addKarma(delta: Int, helped: Int = 0, focusMinutes: Int = 0)
     suspend fun updateProfile(name: String, course: String)
     suspend fun markNoticesRead()
+
+    // ------------------------------------------------------------ segurança
+    /** Data de nascimento: definida uma vez, não pode ser alterada pelo app. */
+    suspend fun setBirthDate(birthDate: Long)
+    /** Revalida o e-mail institucional e marca o perfil como estudante verificado. */
+    suspend fun refreshStudentVerification(): Boolean
+    /** Envia o cadastro de motorista. O perfil fica "em análise" até a aprovação. */
+    suspend fun submitDriver(app: DriverApplication)
+    suspend fun rate(item: CampusItem, stars: Int)
+    suspend fun report(targetId: String, targetName: String, itemId: String, reason: ReportReason, details: String)
+    suspend fun setBlocked(uid: String, blocked: Boolean)
     fun close()
 
     companion object {

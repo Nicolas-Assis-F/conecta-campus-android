@@ -134,7 +134,12 @@ fun ItemCard(
                 overflow = TextOverflow.Ellipsis,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (item.kind == ItemKind.RIDE) InfoChip(null, "${item.origin} → ${item.destination}", emoji = "🧭")
+                if (item.kind == ItemKind.RIDE) {
+                    InfoChip(null, "${item.origin} → ${item.destination}", emoji = "🧭")
+                    LocalProfiles.current[item.authorId]?.takeIf { it.isDriver }?.let { d ->
+                        InfoChip(null, listOfNotNull("Verificado", d.rating?.let { "★ %.1f".format(it) }).joinToString(" · "), CampusTheme.colors.success, emoji = "🛡️")
+                    }
+                }
                 else if (item.location.isNotBlank()) InfoChip(Icons.Filled.LocationOn, item.location)
                 if (item.startsAt > 0) InfoChip(Icons.Filled.Schedule, Format.whenLabel(item.startsAt), c)
                 Format.price(item)?.let { InfoChip(null, it, c, emoji = "💸") }

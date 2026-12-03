@@ -4,11 +4,17 @@ import br.com.conectacampus.model.CampusItem
 import br.com.conectacampus.model.CampusUser
 import br.com.conectacampus.model.ChatMessage
 import br.com.conectacampus.model.ChatThread
+import br.com.conectacampus.model.DriverApplication
+import br.com.conectacampus.model.DriverStatus
 import br.com.conectacampus.model.ItemKind
 import br.com.conectacampus.model.ItemStatus
 import br.com.conectacampus.model.Notice
 import br.com.conectacampus.model.Profile
+import br.com.conectacampus.model.ReportReason
+import br.com.conectacampus.model.Safety
 import br.com.conectacampus.model.Urgency
+import br.com.conectacampus.model.Vehicle
+import com.google.firebase.auth.FirebaseAuth
 import com.google.android.gms.tasks.Task
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
@@ -35,6 +41,11 @@ import kotlin.coroutines.resumeWithException
  * userThreads/{uid}/{threadId}        caixa de conversas de cada pessoa (desnormalizada)
  * messages/{threadId}/{msgId}         mensagens; o threadId contém os uids dos dois membros
  * notices/{uid}/{noticeId}            notificações in-app
+ * users/{uid}/birthDate               privada, gravada uma única vez
+ * users/{uid}/blocked/{otherUid}      bloqueios (privado)
+ * driverApplications/{uid}            CNH e veículo para análise (privado; aprovação só pelo admin)
+ * ratings/{driverUid}/{itemId_rater}  avaliações de carona (só quem estava a bordo, uma vez)
+ * reports/{id}                        denúncias (só escrita; leitura só pelo admin)
  */
 class FirebaseRepository(override val me: CampusUser) : CampusRepository {
     private val root: DatabaseReference = FirebaseDatabase.getInstance().reference
@@ -45,19 +56,47 @@ class FirebaseRepository(override val me: CampusUser) : CampusRepository {
     private val _favorites = MutableStateFlow<Set<String>>(emptySet())
     private val _threads = MutableStateFlow<List<ChatThread>>(emptyList())
     private val _notices = MutableStateFlow<List<Notice>>(emptyList())
+    private val _blocked = MutableStateFlow<Set<String>>(emptySet())
+    private val _rated = MutableStateFlow<Set<String>>(emptySet())
+
+    // O perfil exibido junta o perfil público, as avaliações recebidas e a data de nascimento privada.
+    private var rawProfiles: Map<String, Profile> = emptyMap()
+    private var ratingAgg: Map<String, Pair<Int, Int>> = emptyMap()
+    private var myBirthDate: Long = 0L
+    private fun publishProfiles() {
+        _profiles.value = rawProfiles.mapValues { (uid, p) ->
+            val (sum, count) = ratingAgg[uid] ?: (0 to 0)
+            p.copy(ratingSum = sum, ratingCount = count, birthDate = if (uid == me.uid) myBirthDate else 0L)
+        }
+    }
 
     override val items: StateFlow<List<CampusItem>> = _items
     override val profiles: StateFlow<Map<String, Profile>> = _profiles
     override val favorites: StateFlow<Set<String>> = _favorites
     override val threads: StateFlow<List<ChatThread>> = _threads
     override val notices: StateFlow<List<Notice>> = _notices
+    override val blocked: StateFlow<Set<String>> = _blocked
+    override val ratedRides: StateFlow<Set<String>> = _rated
 
     init {
         listen(root.child("items").orderByChild("createdAt").limitToLast(300)) { s ->
             _items.value = s.children.mapNotNull(::toItem).sortedByDescending { it.createdAt }
         }
         listen(root.child("profiles").orderByChild("karma").limitToLast(100)) { s ->
-            _profiles.value = s.children.map(::toProfile).associateBy { it.uid }
+            rawProfiles = s.children.map(::toProfile).associateBy { it.uid }
+            publishProfiles()
+        }
+        listen(root.child("ratings")) { s ->
+            ratingAgg = s.children.associate { d -> d.key.orEmpty() to (d.children.sumOf { it.int("stars") } to d.children.count()) }
+            _rated.value = s.children.flatMap { d -> d.children.filter { it.str("raterId") == me.uid }.map { it.str("itemId") } }.toSet()
+            publishProfiles()
+        }
+        listen(root.child("users").child(me.uid).child("birthDate")) { s ->
+            myBirthDate = (s.value as? Number)?.toLong() ?: 0L
+            publishProfiles()
+        }
+        listen(root.child("users").child(me.uid).child("blocked")) { s ->
+            _blocked.value = s.children.mapNotNull { it.key }.toSet()
         }
         listen(root.child("users").child(me.uid).child("favorites")) { s ->
             _favorites.value = s.children.mapNotNull { it.key }.toSet()
@@ -70,7 +109,7 @@ class FirebaseRepository(override val me: CampusUser) : CampusRepository {
         }
         // Garante que o perfil público existe (contas antigas ou criadas fora do app).
         root.child("profiles").child(me.uid).get().addOnSuccessListener { snap ->
-            if (!snap.exists()) snap.ref.setValue(mapOf("name" to me.name, "course" to "", "karma" to 0, "helped" to 0, "focusMinutes" to 0, "streak" to 1))
+            if (!snap.exists()) snap.ref.setValue(mapOf("name" to me.name, "course" to "", "karma" to 0, "helped" to 0, "focusMinutes" to 0, "streak" to 1, "driverStatus" to DriverStatus.NONE.name))
         }
     }
 
@@ -186,6 +225,57 @@ class FirebaseRepository(override val me: CampusUser) : CampusRepository {
         if (updates.isNotEmpty()) root.updateChildren(updates).await()
     }
 
+    // ------------------------------------------------------------ segurança
+
+    override suspend fun setBirthDate(birthDate: Long) {
+        if (myBirthDate > 0) return
+        root.child("users").child(me.uid).child("birthDate").setValue(birthDate).await()
+    }
+
+    override suspend fun refreshStudentVerification(): Boolean {
+        val user = FirebaseAuth.getInstance().currentUser ?: return false
+        user.reload().await()
+        user.getIdToken(true).await() // o token novo carrega email_verified, que as regras do banco conferem
+        val ok = user.isEmailVerified && Safety.isInstitutionalEmail(user.email.orEmpty())
+        if (ok) root.child("profiles").child(me.uid).child("studentVerified").setValue(true).await()
+        else if (!user.isEmailVerified) user.sendEmailVerification().await()
+        return ok
+    }
+
+    override suspend fun submitDriver(app: DriverApplication) {
+        val v = app.vehicle
+        val plate = Safety.normalizePlate(v.plate)
+        root.updateChildren(
+            mapOf(
+                "driverApplications/${me.uid}" to mapOf(
+                    "cnhNumber" to app.cnhNumber.filter(Char::isDigit), "cnhCategory" to app.cnhCategory, "cnhExpiry" to app.cnhExpiry,
+                    "firstLicenseYear" to app.firstLicenseYear, "model" to v.model.trim(), "color" to v.color.trim(), "plate" to plate,
+                    "status" to DriverStatus.PENDING.name, "submittedAt" to ServerValue.TIMESTAMP,
+                ),
+                "profiles/${me.uid}/driverStatus" to DriverStatus.PENDING.name,
+                "profiles/${me.uid}/cnhCategory" to app.cnhCategory,
+                "profiles/${me.uid}/vehicle" to mapOf("model" to v.model.trim(), "color" to v.color.trim(), "plate" to plate),
+            ),
+        ).await()
+    }
+
+    override suspend fun rate(item: CampusItem, stars: Int) {
+        root.child("ratings").child(item.authorId).child("${item.id}_${me.uid}")
+            .setValue(mapOf("itemId" to item.id, "raterId" to me.uid, "stars" to stars.coerceIn(1, 5), "createdAt" to ServerValue.TIMESTAMP)).await()
+        notify(item.authorId, "⭐", "Você recebeu uma avaliação", "$stars estrelas pela carona “${item.title}”", item.id)
+    }
+
+    override suspend fun report(targetId: String, targetName: String, itemId: String, reason: ReportReason, details: String) {
+        root.child("reports").push().setValue(
+            mapOf("reporterId" to me.uid, "targetId" to targetId, "itemId" to itemId, "reason" to reason.name, "details" to details.take(500), "createdAt" to ServerValue.TIMESTAMP),
+        ).await()
+    }
+
+    override suspend fun setBlocked(uid: String, blocked: Boolean) {
+        val ref = root.child("users").child(me.uid).child("blocked").child(uid)
+        if (blocked) ref.setValue(true).await() else ref.removeValue().await()
+    }
+
     private fun notify(uid: String, icon: String, title: String, body: String, itemId: String) {
         if (uid == me.uid || uid.isBlank()) return
         val ref = root.child("notices").child(uid).push()
@@ -240,6 +330,10 @@ class FirebaseRepository(override val me: CampusUser) : CampusRepository {
     private fun toProfile(s: DataSnapshot) = Profile(
         uid = s.key.orEmpty(), name = s.str("name"), course = s.str("course"), karma = s.int("karma"),
         helped = s.int("helped"), focusMinutes = s.int("focusMinutes"), streak = s.int("streak"),
+        studentVerified = s.child("studentVerified").getValue(Boolean::class.java) == true,
+        driverStatus = DriverStatus.from(s.str("driverStatus")),
+        cnhCategory = s.str("cnhCategory"),
+        vehicle = s.child("vehicle").let { v -> Vehicle(v.str("model"), v.str("color"), v.str("plate")) },
     )
 
     private fun toThread(s: DataSnapshot) = ChatThread(

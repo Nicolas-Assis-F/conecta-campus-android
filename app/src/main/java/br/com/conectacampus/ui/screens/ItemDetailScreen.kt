@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -57,11 +58,18 @@ import br.com.conectacampus.model.CampusItem
 import br.com.conectacampus.model.ItemKind
 import br.com.conectacampus.model.Karma
 import br.com.conectacampus.model.Profile
+import br.com.conectacampus.model.ReportReason
 import br.com.conectacampus.model.Urgency
 import br.com.conectacampus.ui.Format
 import br.com.conectacampus.ui.components.Avatar
 import br.com.conectacampus.ui.components.BrandButton
 import br.com.conectacampus.ui.components.CapacityBar
+import br.com.conectacampus.ui.components.DriverCard
+import br.com.conectacampus.ui.components.RateCard
+import br.com.conectacampus.ui.components.ReportDialog
+import br.com.conectacampus.ui.components.RideSafetyCard
+import br.com.conectacampus.ui.components.TrustPill
+import br.com.conectacampus.ui.components.ratingLabel
 import br.com.conectacampus.ui.components.EmptyState
 import br.com.conectacampus.ui.components.GhostButton
 import br.com.conectacampus.ui.components.GlassCard
@@ -88,6 +96,11 @@ fun ItemDetailScreen(
     onEdit: () -> Unit,
     onDone: (Boolean) -> Unit,
     onDelete: () -> Unit,
+    joinBlock: String? = null,
+    canRate: Boolean = false,
+    onRate: (Int) -> Unit = {},
+    onReport: (ReportReason, String, Boolean) -> Unit = { _, _, _ -> },
+    onVerify: () -> Unit = {},
 ) {
     if (item == null) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -101,6 +114,7 @@ fun ItemDetailScreen(
     val joined = myId in item.participants
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf(false) }
     val now = rememberNow(15_000)
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -147,12 +161,17 @@ fun ItemDetailScreen(
                         Column(Modifier.weight(1f)) {
                             Text(if (mine) "Você" else item.authorName, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                listOfNotNull(author?.let { "${it.level.emoji} ${it.level.title}" }, author?.course?.ifBlank { null }, author?.let { "${it.karma} karma" }).joinToString(" · "),
+                                listOfNotNull(author?.let { "${it.level.emoji} ${it.level.title}" }, author?.course?.ifBlank { null }, ratingLabel(author) ?: author?.let { "${it.karma} karma" }).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            Spacer(Modifier.height(6.dp))
+                            TrustPill(author)
                         }
                         if (!mine) {
+                            IconButton(onClick = { reporting = true }) {
+                                Icon(Icons.Outlined.Flag, "Denunciar ou bloquear", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             IconButton(onClick = { onChat(item.authorId, item.authorName) }, modifier = Modifier.clip(CircleShape).background(c.copy(alpha = .16f))) {
                                 Icon(Icons.AutoMirrored.Filled.Chat, "Conversar", tint = c)
                             }
@@ -160,7 +179,12 @@ fun ItemDetailScreen(
                     }
                 }
 
-                if (item.kind == ItemKind.RIDE) RouteCard(item, c)
+                if (item.kind == ItemKind.RIDE) {
+                    if (canRate) RateCard(item.authorName, onRate)
+                    RouteCard(item, c)
+                    DriverCard(item.authorName, author)
+                    RideSafetyCard(item, author, onBoard = joined || mine)
+                }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (item.startsAt > 0 && item.kind != ItemKind.RIDE) {
@@ -236,14 +260,26 @@ fun ItemDetailScreen(
                     if (item.isOpen) BrandButton("Marcar resolvido · +${Karma.RESOLVED}", { onDone(true) }, Modifier.weight(1f), icon = Icons.Filled.CheckCircle)
                     else GhostButton("Reabrir", { onDone(false) }, Modifier.weight(1f), icon = Icons.Filled.Replay)
                 }
+                joined && !item.isOpen -> BrandButton("Abrir chat", { onChat(item.authorId, item.authorName) }, Modifier.fillMaxWidth(), icon = Icons.AutoMirrored.Filled.Chat)
                 joined -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     GhostButton("Sair", onLeave, Modifier.weight(.8f))
                     BrandButton("Abrir chat", { onChat(item.authorId, item.authorName) }, Modifier.weight(1.4f), icon = Icons.AutoMirrored.Filled.Chat)
                 }
                 !item.isOpen -> GhostButton("Esta publicação já foi resolvida", {}, Modifier.fillMaxWidth())
+                joinBlock != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("🔒  $joinBlock", style = MaterialTheme.typography.labelLarge, color = CampusTheme.colors.warning)
+                    BrandButton("Abrir central de segurança", onVerify, Modifier.fillMaxWidth())
+                }
                 item.isFull -> GhostButton("Lotado — falar com ${item.authorName.substringBefore(' ')}", { onChat(item.authorId, item.authorName) }, Modifier.fillMaxWidth())
                 else -> BrandButton("${item.kind.action}  ·  +${Karma.JOIN} karma", onJoin, Modifier.fillMaxWidth(), brush = Brush.linearGradient(listOf(c, c.copy(alpha = .75f))), contentColor = if (CampusTheme.colors.isDark) Palette.Night else Color.White)
             }
+        }
+    }
+
+    if (reporting) {
+        ReportDialog(item.authorName, onDismiss = { reporting = false }) { reason, details, block ->
+            reporting = false
+            onReport(reason, details, block)
         }
     }
 
